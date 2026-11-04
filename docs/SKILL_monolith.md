@@ -1,0 +1,569 @@
+---
+name: telegram-messaging
+description: Comprehensive architect, formatter, publisher, and deployer for Telegram Rich Messages (Bot API 10.1-10.3+), articles, native GFM tables, LaTeX mathematical expressions, interactive button grids, collapsible drawers, galleries/carousels, live AI streaming, and Telegram Serverless (tgcloud) bot backend hosting.
+platforms: [windows, linux, macos]
+metadata:
+  openclaw:
+    requires:
+      plugins: ["telegram"]
+  hermes:
+    tags: [telegram, rich-message, telegram-article, formatting, markdown, latex, gfm, articles, native-tables, ai-streaming, bot-api, serverless, tgcloud, mini-app, handlers, sqlite]
+---
+
+# Telegram Rich Messages & Articles Engine (Bot API 10.1–10.3+)
+
+> **Official Telegram Bot API:** 10.1+ (with incremental enhancements in 10.2 and 10.3)  
+> **Skill Purpose:** Authoritative engineering specification, validation rules, formatting patterns, API method signatures, and production toolkits for rendering native canvas mini-documents, articles, data tables, LaTeX formulas, interactive button rows, and live AI streaming within Telegram chats — plus deploying the bot backend that serves them onto Telegram's own infrastructure via Serverless (`tgcloud`).  
+> **Compatibility:** Claude Code, OpenClaw (`openclaw skill install telegram-messaging`), Hermes Agent, and Cursor.
+
+## Quick Navigation & Core References
+- **[Decision Matrix & Agent UX](references/decision_matrix.md):** The Friction Hierarchy (Levels 0–4), Mobile Tap-to-Copy, Button ergonomics, Plain text vs Rich Message decision rule.
+- **[Technical API Reference](references/api_reference.md):** Complete specification of 24+ HTML tags, API methods, and data models.
+- **[Troubleshooting & Limits](references/troubleshooting.md):** Hard limits matrix, API errors, and client quirk mitigations.
+- **[Telegram Serverless & Deployment](references/serverless.md):** Hosting the bot backend on Telegram's infrastructure — `tgcloud` CLI, handlers, endpoints, the built-in SQLite database, Mini App hosting, and the Serverless-native Rich Message pipeline.
+
+---
+
+## 1. Principles & Architecture
+
+Telegram Rich Messages (introduced in Bot API 10.1 and enhanced in 10.2 & 10.3) represent a paradigm shift from legacy 4,096-character single-thread plain text to a **native block-based mini-document canvas**.
+
+### Legacy Messages vs. Rich Messages
+
+| Capability | Standard Message (Legacy) | Rich Message (Bot API 10.1–10.3+) |
+| :--- | :--- | :--- |
+| **Max Character Limit** | 4,096 UTF-8 characters | **32,768 UTF-8 characters (8x increase)** |
+| **Data Tables** | Not supported (simulated with mono `code`) | **Native tables with borders (`bordered`), stripes (`striped`), compact density (`compact`), cell merging (`colspan`/`rowspan`), and cell alignment** |
+| **Collapsible Drawers** | Not supported | **Native `<details>` & `<summary>` accordions toggled interactively inside chat** |
+| **Button Placement** | Bottom only (Inline Keyboard) | **In-text interactive button rows (`<tg-button-row>`) with custom alignment and styles** |
+| **Inline Media** | Single photo/video or separate album | **Native collage grid (`<tg-collage>`) and swipeable carousel (`<tg-slideshow>`)** |
+| **Interactive Checklists** | Manual text editing or static emojis | **Native checkboxes (`<input type="checkbox">` or `- [x]`)** |
+| **Live AI Streaming** | Repeated `editMessageText` (high rate-limit risk) | **Native ephemeral draft streaming via `sendRichMessageDraft` with `<tg-thinking>`** |
+| **Right-to-Left (RTL)** | Relies on first strong character or client locale | **Native parameter `"is_rtl": true` for Persian, Arabic, and Hebrew** |
+| **Mathematical Formulas** | Plain unicode | **Native LaTeX expressions inline (`<tg-math>`, `$...$`) and display block (`$$...$$`)** |
+
+---
+
+## 2. Hard Rules (Production Correctness — Non-Negotiable)
+
+Deviation from these rules produces API validation errors (HTTP 400), rejected payloads, or broken client rendering.
+
+1. **Strictly Single-Mode Input in `InputRichMessage`:**  
+   The `rich_message` object MUST contain **exactly one** of `html`, `markdown`, or `blocks`. Combining two or more triggers an immediate HTTP 400 Bad Request.
+2. **`<tg-thinking>` Restriction:**  
+   The `<tg-thinking>` tag/block is permitted **only** in ephemeral draft streaming via `sendRichMessageDraft`. It is **strictly forbidden** in permanent messages (`sendRichMessage`) and will be rejected by the Telegram API.
+3. **Safe Character Threshold (<8,000 Chars):**  
+   While Telegram's hard limit is 32,768 UTF-8 characters, desktop and legacy clients suffer from silent truncation when messages contain large tables exceeding ~8,000 characters. For long articles, wrap supplementary sections inside `<details><summary>...</summary>...</details>`.
+4. **Button Tags & Grids:**  
+   NEVER use standard HTML `<button>`. ALWAYS use `<tg-button>` enclosed in `<tg-button-row align="left|center|right">`. Maximum **8 buttons per row**.
+5. **Button Style Constraints:**  
+   `style="link"` (borderless text hyperlink) is valid **strictly and only** for `type="callback_data"`. It is forbidden on `url` or `web_app` buttons.
+6. **Web App Button Scope:**  
+   `type="web_app"` buttons inside Rich Messages function **only in 1-on-1 private chats** between user and bot. They are disabled in channels, groups, and business accounts.
+7. **Ephemeral Draft Expiration (30s Lifetime):**  
+   Drafts sent via `sendRichMessageDraft` are ephemeral and expire in 30 seconds. Upon streaming completion, always call `sendRichMessage` to persist the final message.
+8. **HTML Table Attributes:**  
+   Use standard HTML boolean attributes: `<table bordered striped compact>` (NOT JSON attributes like `is_compact="true"`). Maximum **20 columns** per table.
+9. **Markdown Inside HTML Block Tags:**  
+   Markdown formatting does NOT parse inside HTML block tags, with exactly **three exceptions**: `<details>`, `<tg-collage>`, and `<tg-slideshow>`. In other HTML blocks, use valid HTML tags.
+10. **Right-to-Left (RTL) Rule:**  
+    Whenever generating content in Persian, Arabic, Hebrew, or Urdu, **ALWAYS** set `"is_rtl": true` in `InputRichMessage`.
+
+---
+
+## 3. Telegram API Methods
+
+### 3.1. `sendRichMessage` (Final / Persistent Message)
+Publishes a permanent Rich Message to a chat, group, or channel.
+
+```json
+{
+  "chat_id": 123456789,
+  "rich_message": {
+    "html": "<h1>Order Receipt</h1><p>Thank you for your purchase.</p>",
+    "is_rtl": false
+  },
+  "disable_notification": false,
+  "protect_content": false
+}
+```
+
+**Key Parameters:**
+- `chat_id` (Integer | String, Required): Target chat ID or `@channel_username`.
+- `rich_message` (`InputRichMessage`, Required): The Rich Message payload.
+- `business_connection_id` (String, Optional): Business connection identifier.
+- `message_thread_id` (Integer, Optional): Topic ID in supergroups.
+- `direct_messages_topic_id` (Integer, Optional): DM topic identifier.
+- `ephemeral_message_parameters` (Object, Optional): Auto-destruct timer parameters.
+- `disable_notification` (Boolean, Optional): Sends silently without alert sound.
+- `protect_content` (Boolean, Optional): Prevents forwarding, saving, and screenshots.
+- `allow_paid_broadcast` (Boolean, Optional): Bypasses broadcast limits using Telegram Stars (0.1 Stars/msg).
+
+---
+
+### 3.2. `sendRichMessageDraft` (Live AI Streaming Preview)
+Streams dynamic output with real-time animated updates and 30-second ephemeral lifetime.
+
+```json
+{
+  "chat_id": 123456789,
+  "draft_id": 101,
+  "rich_message": {
+    "html": "<tg-thinking>Analyzing query and querying Google Cloud servers...</tg-thinking><p>Partial answer...</p>",
+    "is_rtl": false
+  },
+  "can_stop": true,
+  "keep_on_stop": true
+}
+```
+
+**Key Parameters:**
+- `chat_id` (Integer, Required): Target user's private chat ID.
+- `draft_id` (Integer, Required): Non-zero unique numeric draft ID (same ID provides smooth animation).
+- `rich_message` (`InputRichMessage`, Required): Partial draft payload (may include `<tg-thinking>`).
+- `can_stop` (Boolean, Optional): Displays a native Stop Generation button.
+- `keep_on_stop` (Boolean, Optional): Preserves the draft on screen if user clicks Stop.
+
+**Webhook Event:**  
+When the user clicks the Stop button, Telegram delivers an update containing `stopped_message_generation` with `chat`, `draft_id`, and `message_thread_id`.
+
+---
+
+### 3.3. `editMessageText` (Rich Message Update)
+Transforms a legacy text message or an existing Rich Message into a new Rich Message:
+
+```json
+{
+  "chat_id": 123456789,
+  "message_id": 98765,
+  "rich_message": {
+    "html": "<h1>Updated Report</h1><p>Status changed to completed.</p>",
+    "is_rtl": false
+  }
+}
+```
+
+---
+
+## 4. `InputRichMessage` Data Model
+
+```typescript
+interface InputRichMessage {
+  // Exactly ONE of the following 3 fields must be provided:
+  html?: string;
+  markdown?: string;
+  blocks?: InputRichBlock[];
+
+  // Optional attributes:
+  media?: InputRichMessageMedia[];
+  is_rtl?: boolean;
+  skip_entity_detection?: boolean;
+}
+```
+
+- `html`: Document markup using supported Telegram Rich Message HTML tags.
+- `markdown`: Document markup using Telegram Rich Markdown extended syntax.
+- `blocks`: Direct block-tree array without parsing strings.
+- `media`: Array of attached media objects (`tg://photo?id=...`).
+- `is_rtl`: Boolean flag to enforce full Right-to-Left document layout.
+- `skip_entity_detection`: If `true`, disables auto-linking of phone numbers, IBANs, and URLs.
+
+---
+
+## 5. Complete HTML Tag & Attribute Catalog
+
+| Tag | Purpose | Supported Attributes |
+| :--- | :--- | :--- |
+| `<h1>` – `<h6>` | Document headings with hierarchical scale | None |
+| `<p>` | Standard text paragraph | None |
+| `<footer>` | Muted footer text for metadata/copyright | None |
+| `<hr/>` | Visual horizontal divider line | None (self-closing) |
+| `<table>` | Native structured data table (max 20 columns) | `bordered`, `striped`, `compact` |
+| `<caption>` | Header title or caption above the table | None |
+| `<tr>` | Table row | None |
+| `<th>`, `<td>` | Header cell / data cell | `colspan`, `rowspan`, `align="left\|center\|right"`, `valign="top\|middle\|bottom"` |
+| `<details>` | Collapsible accordion / expandable drawer | `open` (expands by default) |
+| `<summary>` | Always-visible header toggle for `<details>` | None |
+| `<ul>` | Unordered bulleted list | None |
+| `<ol>` | Ordered numbered list | `start="N"`, `type="a\|i"`, `reversed` |
+| `<li>` | List item | `value="N"` |
+| `<input type="checkbox">` | Interactive checklist box | `checked` (or `- [x]` / `- [ ]` in Markdown) |
+| `<blockquote>` | Blockquote container | `expandable` (for collapsed toggle) |
+| `<aside>` | Magazine-style prominent pull quote | Works with `<cite>` |
+| `<cite>` | Author, photographer, or citation source | None |
+| `<tg-button-row>` | Horizontal flex container for in-text buttons | `align="left\|center\|right"` |
+| `<tg-button>` | In-text interactive button (max 8 per row) | `type`, `style="primary\|success\|danger\|link"`, `url`, `data`, `text` |
+| `<tg-collage>` | Multi-media mosaic grid | Works with `<figcaption>` and `<cite>` |
+| `<tg-slideshow>` | Touch-swipeable carousel slideshow | Works with `<figcaption>` and `<cite>` |
+| `<tg-map>` | Native interactive map preview | `lat`, `long`, `zoom="0-24"`, `width`, `height` |
+| `<tg-math>` | Inline LaTeX mathematical equation | None (or `$formula$` in Markdown) |
+| `<tg-time>` | Adaptive locale-aware time formatter | `unix="1710000000"`, `format="wDT"` |
+| `<tg-emoji>` | Custom Telegram Premium animated emoji | `emoji-id="5368324170671202286"` |
+| `<tg-thinking>` | Animated AI reasoning state (**Drafts only**) | None |
+| `<tg-spoiler>` | Concealed tap-to-reveal content | None (or `\|\|text\|\|` in Markdown) |
+| `<a>` | Hyperlink, anchor jump, mention, or action | `href`, `name` |
+
+---
+
+## 6. Button Types & Styling Matrix
+
+Buttons inside `<tg-button-row>` support 4 distinct visual styles and 9 action types:
+
+### Visual Styles (`style`)
+- `primary`: Default Telegram accent blue button.
+- `success`: Green button for payments, confirmations, and approvals.
+- `danger`: Red button for cancellations, deletions, and critical alerts.
+- `link`: Borderless inline hyperlink button (**ONLY valid with `type="callback_data"`**).
+
+### Action Types (`type`)
+- `url`: Direct link to an HTTPS URL or Telegram deep link (`url="https://..."` or `url="tg://..."`).
+- `callback_data`: Sends 1–64 bytes of payload back to the bot (`data="action_key"`).
+- `copy_text`: Copies a specific text string directly to the user's clipboard (`text="PROMO2026"`).
+- `web_app`: Opens a Telegram Mini App (**1-on-1 private chat only**).
+- `login_url`: Telegram OAuth login redirection.
+- `switch_inline_query`: Prompts user to select a chat and inserts inline query.
+- `switch_inline_query_current_chat`: Inserts query into the current chat input field.
+- `switch_inline_query_chosen_chat`: Prompts chat selection filtered by criteria.
+- `disabled`: Renders a non-interactive, disabled button state.
+
+---
+
+## 7. Low-Friction Agent UX & Decision Strategy
+
+Conversational AI agents interacting with Telegram users must minimize typing friction by providing buttons, auto-copy blocks, and rich visual elements instead of demanding text responses.
+
+### 7.1. The Friction Hierarchy
+```
+Level 0: Reaction (0 Taps)           → Instant acknowledgment (setMessageReaction)
+Level 1: In-Text Button (1 Tap)      → Action trigger / binary choice (<tg-button>)
+Level 2: Monospace Auto-Copy (1 Tap) → Data extraction via mobile Tap-to-Copy (<code>)
+Level 3: Drawer Expansion (1 Tap)    → Progressive disclosure (<details>)
+Level 4: Text Reply (Many Taps)      → High friction (only when open input is mandatory)
+```
+
+### 7.2. The "Auto-Copy" (Tap-to-Copy) Mobile Standard
+On Telegram mobile (Android & iOS), tapping a monospaced element (`<code>...</code>` or `<pre>...</pre>`) **instantly copies its content to the user's clipboard** without needing selection.
+- **Rule:** ALWAYS wrap order IDs (`#ORD-902`), transaction hashes (`0x71...`), API keys, coupon voucher codes, tracking numbers, and crypto addresses in `<code>` or `<pre>`.
+
+### 7.3. Button Ergonomics & Touch Targets
+- **1 Button per Row:** Use for primary Call-to-Action (CTA) items or long button text (>15 characters).
+- **2 Buttons per Row:** Ideal for binary choices (`Approve` / `Reject`, `Yes` / `No`).
+- **3 to 4 Buttons per Row:** Only for pagination (`⬅️`, `1/5`, `➡️`) or compact numbers.
+- **Max Limits:** Maximum 8 buttons per `<tg-button-row>`, maximum 10 rows per message.
+
+### 7.4. Plain Reply vs. Rich Canvas Decision Rule
+- **Length ≤ 3 lines AND simple conversational text:** Send standard message or reaction.
+- **Length > 3 lines OR contains:**
+  * Tabular comparisons / Financial receipts / Dashboards
+  * Interactive action buttons
+  * Multi-section articles with collapsible drawers (`<details>`)
+  * Mathematical equations (LaTeX)
+  * Live AI reasoning status (`<tg-thinking>`)
+  * Media galleries (`<tg-collage>` / `<tg-slideshow>`)
+  → **ALWAYS** invoke Telegram Rich Message Canvas (`sendRichMessage` / `sendRichMessageDraft`).
+
+---
+
+## 8. Agent Operating Procedure (Step-by-Step Workflow)
+
+When requested to compose, validate, format, or publish a Telegram Rich Message:
+
+```
+[1. Analyze Request] ──> [2. Select Mode & Layout] ──> [3. Enforce Hard Rules]
+                                                               │
+[5. Deliver or Publish] <── [4. Validate Payload] <────────────┘
+```
+
+### Step 1: Detect Content Intent & Select Best Layout
+- **Financial Invoice / Billing Receipt:** HTML mode with `<table bordered striped compact>`, discount in `<tg-spoiler>`, action buttons in `<tg-button-row>`. Template: `scripts/templates/invoice_receipt.html`.
+- **Live Rates / Market Dashboard:** Compact table, dynamic timestamp `<tg-time>`, buy/sell action buttons. Template: `scripts/templates/rates_dashboard.html`.
+- **AI Streaming with Reasoning:** Ephemeral draft via `sendRichMessageDraft` with `<tg-thinking>`, finalized via `sendRichMessage` without thinking tag. Template: `scripts/templates/ai_streaming_draft.html`.
+- **Voucher / Promo Coupon Card:** Specification table, pull quote with `<aside><cite>`, clipboard button `copy_text`. Template: `scripts/templates/coupon_card.html`.
+- **Long-Form Article / Channel Post:** Markdown mode with hierarchical headings, GFM tables, collapsible drawers `<details>`. Template: `scripts/templates/article_fa.md`.
+- **Scientific / Mathematical Paper:** Display equations `$$...$$`, inline formulas `<tg-math>`, and matrices. Template: `scripts/templates/scientific_paper.md`.
+- **Bot Backend / Hosting (handlers, state, Mini App, streaming):** Telegram Serverless project — `tgcloud/handlers/`, `tgcloud/endpoints/`, `tgcloud/schema.js`. Do **not** reach for a VPS, a webhook endpoint, or an external database. Starter helpers: `scripts/templates/serverless_rich_lib.js`. Full reference: `references/serverless.md`.
+
+### Step 2: Enforce Hard Constraints
+- Enforce single-mode input (`html` OR `markdown`).
+- Never use web `<button>` tags — use `<tg-button>` inside `<tg-button-row>`.
+- Use boolean HTML table attributes: `<table bordered striped compact>`.
+- Never put `<tg-thinking>` in permanent `sendRichMessage` calls.
+- Enforce `style="link"` ONLY on `type="callback_data"`.
+
+### Step 3: Handle Right-to-Left (RTL) Languages
+- If the content contains Persian, Arabic, Hebrew, or Urdu text, **always specify `"is_rtl": true`**.
+
+### Step 4: Validate Content
+- Pre-flight validate using the CLI tool:
+  ```bash
+  python scripts/converter.py <file_path> [--draft]
+  ```
+- Ensure character count is under 32,768 (ideally <8,000 with `<details>` for secondary sections).
+
+### Step 5: Deliver Clean Output or Publish
+- Provide clean, copy-pasteable HTML or Markdown code to the user.
+- If bot credentials and destination chat are available, execute publishing via `scripts/publish.py`.
+- If the request is for a **persistent bot, per-user state, a Mini App, or live streaming in production**, deploy instead of sending one-off: scaffold with `npm create @tgcloud/bot`, place the document in `tgcloud/lib/`, deploy with `npx tgcloud push` (+ `npx tgcloud migrate` when `schema.js` changed). See `references/serverless.md`.
+- Before any `tgcloud push`, validate the template's rendered output locally: `python scripts/converter.py <rendered file> [--draft]`.
+
+---
+
+## 9. Production Code Templates & Worked Examples
+
+### 9.1. Official Invoice & Order Receipt (HTML Mode)
+```html
+<h1>🧾 Official Invoice #INV-2026-904</h1>
+<p>Dear customer, your order has been registered and verified successfully.</p>
+
+<table bordered striped compact>
+  <caption>Order Summary & Breakdown</caption>
+  <tr>
+    <th align="center">#</th>
+    <th align="center">Item Description</th>
+    <th align="center">Qty</th>
+    <th align="center">Amount</th>
+  </tr>
+  <tr>
+    <td align="center">1</td>
+    <td>Telegram Premium 12 Months 👑</td>
+    <td align="center">1</td>
+    <td align="right">$28.99</td>
+  </tr>
+  <tr>
+    <td align="center">2</td>
+    <td>Cloud Storage Add-on (100GB)</td>
+    <td align="center">1</td>
+    <td align="right">$4.50</td>
+  </tr>
+  <tr>
+    <td colspan="3" align="left"><b>Applied Promotion:</b></td>
+    <td align="right"><tg-spoiler>-$5.00</tg-spoiler></td>
+  </tr>
+  <tr>
+    <td colspan="3" align="left"><b>Total Charged:</b></td>
+    <td align="right"><b>$28.49</b></td>
+  </tr>
+</table>
+
+<details>
+  <summary>ℹ️ Delivery & Activation Instructions</summary>
+  <ul>
+    <li>The subscription is provisioned automatically to your Telegram ID.</li>
+    <li>No phone number or account password is ever required.</li>
+    <li>Our 24/7 support desk is available for immediate assistance.</li>
+  </ul>
+</details>
+
+<hr/>
+
+<tg-button-row align="center">
+  <tg-button type="url" style="success" url="https://t.me/Shop_Bot?start=order_904">📦 Track My Order</tg-button>
+  <tg-button type="url" style="primary" url="tg://user?id=1617904234">💬 Contact Support</tg-button>
+</tg-button-row>
+
+<footer>Enterprise Digital Services — Instant Cloud Delivery</footer>
+```
+
+---
+
+### 9.2. Live Rates & Cryptocurrency Dashboard (HTML Mode)
+```html
+<h2>⚡️ Live Market Exchange Rates</h2>
+<p>Last synced: <tg-time unix="1727827200" format="wDT">12:00 UTC</tg-time></p>
+
+<table bordered compact striped>
+  <caption>24-Hour Spot Prices & Price Action</caption>
+  <tr>
+    <th align="center">Asset</th>
+    <th align="center">Price (USD)</th>
+    <th align="center">24h Change</th>
+  </tr>
+  <tr>
+    <td>💵 USDT</td>
+    <td align="right">1.000</td>
+    <td align="center">🟢 +0.02%</td>
+  </tr>
+  <tr>
+    <td>💎 TON</td>
+    <td align="right">5.620</td>
+    <td align="center">🔴 -1.15%</td>
+  </tr>
+  <tr>
+    <td>🪙 Bitcoin</td>
+    <td align="right">64,280.00</td>
+    <td align="center">🟢 +2.40%</td>
+  </tr>
+</table>
+
+<tg-button-row align="center">
+  <tg-button type="url" style="success" url="https://t.me/Exchange_Bot">⚡️ Instant Swap & Trade</tg-button>
+</tg-button-row>
+
+<footer>Automated Market Feed — Real-Time Liquidity Pool</footer>
+```
+
+---
+
+### 9.3. AI Live Streaming Draft with Reasoning (Python)
+```python
+import os
+from scripts.publish import send_telegram_rich_draft, send_telegram_rich_message
+
+TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+USER_ID = 123456789
+DRAFT_ID = 48201
+
+# Step 1: Stream ephemeral draft showing live thinking state
+send_telegram_rich_draft(
+    bot_token=TOKEN,
+    chat_id=USER_ID,
+    draft_id=DRAFT_ID,
+    content="<tg-thinking>Analyzing user prompt and fetching market indices...</tg-thinking>",
+    content_type="html",
+    can_stop=True,
+    keep_on_stop=True
+)
+
+# Step 2: Finalize permanent message via sendRichMessage (WITHOUT tg-thinking)
+final_html = """
+<h1>✨ Market Analysis Complete</h1>
+<p>Indices closed positive following macroeconomic announcements.</p>
+<table bordered compact striped>
+  <tr><th>Index</th><th>Close</th><th>Delta</th></tr>
+  <tr><td>S&amp;P 500</td><td>5,750</td><td>+0.8%</td></tr>
+</table>
+<tg-button-row align="center">
+  <tg-button type="copy_text" style="primary" text="INDEX-SUMMARY-2026">📋 Copy Report ID</tg-button>
+</tg-button-row>
+"""
+
+send_telegram_rich_message(
+    bot_token=TOKEN,
+    chat_id=USER_ID,
+    content=final_html,
+    content_type="html"
+)
+```
+
+---
+
+### 9.4. Promotional Discount Card & Voucher (HTML Mode)
+```html
+<h2>🎟 Exclusive Coupon: <code>SAVE20NOW</code></h2>
+<blockquote>Manage status, discount tier, remaining uses, and redemption criteria</blockquote>
+
+<table bordered compact striped>
+  <caption>Coupon Specification & Limits</caption>
+  <tr><th align="center">Parameter</th><th align="center">Value</th></tr>
+  <tr><td align="center">🎟 Voucher Code</td><td align="center"><code>SAVE20NOW</code></td></tr>
+  <tr><td align="center">📊 Status</td><td align="center">🟢 Active &amp; Redeemable</td></tr>
+  <tr><td align="center">📉 Discount</td><td align="center"><b>20% OFF</b></td></tr>
+  <tr><td align="center">👥 Redemptions</td><td align="center"><b>14</b> / 100 claimed</td></tr>
+  <tr><td align="center">⏱ Valid Until</td><td align="center">6 days, 18 hours</td></tr>
+</table>
+
+<aside>🔗 <b>Direct Claim Link:</b>
+<code>https://t.me/Shop_Bot?start=c_SAVE20NOW</code><cite>Promo Engine</cite></aside>
+
+<tg-button-row align="center">
+  <tg-button type="copy_text" style="primary" text="https://t.me/Shop_Bot?start=c_SAVE20NOW">📋 Copy Promo Link</tg-button>
+  <tg-button type="callback_data" style="danger" data="revoke_SAVE20NOW">Revoke Coupon</tg-button>
+</tg-button-row>
+
+<footer>Tap buttons above to manage coupon allocation.</footer>
+```
+
+---
+
+## 10. Execution Toolkit (Zero External Dependencies)
+
+All utility scripts in `scripts/` utilize Python standard libraries (`urllib.request`) and run out-of-the-box on Windows, Linux, and macOS without installing third-party packages.
+
+### A) Validate File Before Sending:
+```bash
+python scripts/converter.py scripts/templates/invoice_receipt.html
+python scripts/converter.py scripts/templates/ai_streaming_draft.html --draft
+```
+
+### B) Send Final Rich Message:
+```bash
+python scripts/publish.py -t "BOT_TOKEN" -c "@channel_username" -f scripts/templates/invoice_receipt.html
+```
+
+### C) Stream 30-Second Ephemeral Draft:
+```bash
+python scripts/publish.py -t "BOT_TOKEN" -c "123456789" -f scripts/templates/ai_streaming_draft.html --draft --draft-id 101
+```
+
+### D) Edit an Existing Message:
+```bash
+python scripts/publish.py -t "BOT_TOKEN" -c "123456789" -f scripts/templates/rates_dashboard.html --edit 98765
+```
+
+### E) Send Zero-Friction Reaction (Instant Acknowledgment):
+```bash
+python scripts/publish.py -t "BOT_TOKEN" -c "123456789" -m 98765 --react "👍"
+```
+
+---
+
+## 11. Deployment & Hosting: Telegram Serverless
+
+Rich Message **payload rules (§2) are hosting-independent** — they hold whether the call comes from a local script, a VPS, or Telegram's own infrastructure. What changes is *where* the `sendRichMessage` call is made.
+
+### 11.1. Choosing a Runtime
+
+| Task | Runtime |
+| :--- | :--- |
+| Authoring / iterating on a document, pre-flight validation | **Local** — `scripts/converter.py` |
+| One-off send from a laptop or CI | **Local** — `scripts/publish.py` |
+| Persistent bot reacting to updates, per-user state, leaderboards | **Serverless** — `tgcloud/handlers/` |
+| Live AI streaming to a user | **Serverless** — `fetch` + `sendRichMessageDraft` |
+| Mini App backend | **Serverless** — `tgcloud/endpoints/` |
+
+**Telegram Serverless** runs the bot backend on Telegram's infrastructure: plain JavaScript ES modules deployed with `npx tgcloud push`, executed in an isolated V8 sandbox beside the Bot API, with a built-in per-bot SQLite database as `db`. No VPS, no containers, no hand-wired webhook. Full reference: **[references/serverless.md](references/serverless.md)**.
+
+### 11.2. Serverless API Mapping
+
+| Operation | Local toolkit | Serverless runtime |
+| :--- | :--- | :--- |
+| Permanent Rich Message | `publish.py -f file.html` | `await api.sendRichMessage({ chat_id, rich_message })` |
+| Ephemeral AI draft | `publish.py --draft --draft-id 101` | `await api.sendRichMessageDraft({ chat_id, draft_id, rich_message })` |
+| Edit existing message | `publish.py --edit 98765` | `await api.editMessageText({ chat_id, message_id, rich_message })` |
+| Reaction (Level 0) | `publish.py -m 98765 --react "👍"` | `await api.setMessageReaction({ chat_id, message_id, reaction: [...] })` |
+| Template source | `.html` file on disk | Function in `lib/` — **no filesystem at runtime** |
+| Bot state | External store | Built-in SQLite `db` |
+
+### 11.3. Additional Runtime Rules (Serverless Code Only)
+
+Payload rules §2 still apply unchanged. These are **runtime** constraints, added on top:
+
+11. **No Filesystem:** The runtime has no `fs`. Rich Message templates must be `lib/` modules exporting functions — never files read from disk.
+12. **No npm Packages:** Only `sdk` (`sdk/db`, `sdk/api`, `sdk/fetch`) and your own `tgcloud/` modules resolve. No `marked`, no template engine — template literals only.
+13. **Relative Imports End in `.js`:** `from '../schema.js'`, and the path may not leave `tgcloud/`.
+14. **Every `db` Call Is Async:** Terminals (`.all()`, `.get()`, `.values()`, `.run()`) return Promises — always `await`.
+15. **No Foreign Keys:** `PRAGMA foreign_keys` is off; `.references()` and `foreignKey()` throw at declaration. Model relations with plain columns and enforce integrity in application code.
+16. **Escape Every Interpolated Value:** No template engine guards generated markup. An un-escaped `<` in user data corrupts the document, and an injected `<tg-button url="...">` becomes a live phishing link inside your own message.
+17. **Persist After Streaming:** Drafts expire in 30 seconds (§2, rule 7). A streaming handler MUST finish with `sendRichMessage`.
+18. **Build Before Push:** `tgcloud push` uploads the build folder exactly as it is — it never runs your build. Use `npm run deploy`.
+
+### 11.4. Serverless Starter Helpers
+
+`scripts/templates/serverless_rich_lib.js` is a drop-in `tgcloud/lib/rich.js` that encodes the §2 rules as runtime assertions — character budget, `<tg-thinking>` scope, `<tg-button>` enforcement, `style="link"` scoping, table attributes, RTL auto-detection, HTML escaping — plus `sendRich`, `sendDraft`, `streamRich`, `react`, and ready-made invoice/rates templates.
+
+```bash
+# Scaffold a Serverless project, then drop the helpers in
+npm create @tgcloud/bot my-bot
+cp scripts/templates/serverless_rich_lib.js my-bot/tgcloud/lib/rich.js
+```
+
+---
+
+## 12. References & Deep Documentation
+
+For in-depth protocol details, client troubleshooting, API catalogs, and deployment:
+- [Decision Matrix & Agent UX](references/decision_matrix.md) — The Friction Hierarchy (Levels 0–4), Mobile Tap-to-Copy, Button ergonomics, Plain text vs Rich Message decision rule.
+- [Technical API Reference](references/api_reference.md) — Exhaustive specification of all 24 HTML tags, TypeScript interfaces, and method signatures.
+- [Troubleshooting & Client Quirks](references/troubleshooting.md) — Solutions for silent truncation, Rate Limit (429) backoffs, and client fallback behavior.
+- [Telegram Serverless & Deployment](references/serverless.md) — Hosting the bot backend on Telegram's infrastructure: `tgcloud` CLI, module system, handlers, Mini App endpoints, SQLite database, migrations, Mini App static hosting, and the Serverless-native Rich Message pipeline.
+- [Comprehensive Encyclopedia (Persian)](Rich%20Messages.md) — Original 1,200+ line reference manual.

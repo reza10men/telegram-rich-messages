@@ -1,0 +1,30 @@
+# Secrets & Credentials
+.github_token.enc
+avatar.jpg
+*.secret
+*.token
+*.key
+.env
+
+# Local agent caches
+.claude/
+
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Editor and temporary files
+*.tmp
+*.log
+.vscode/
+.idea/
+
+# Distribution & build artifacts
+dist/
+*.zip

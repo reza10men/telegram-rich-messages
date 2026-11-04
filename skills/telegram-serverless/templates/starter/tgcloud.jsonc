@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/@tgcloud/cli/schema/tgcloud.json",
+  // Telegram Serverless project configuration
+  // Static site configuration for Telegram Mini App frontend (optional)
+  "static": {
+    // Relative path to build directory (e.g. dist for Vite, build for other bundlers)
+    "source": "dist",
+    // Fallback to index.html for Single Page Applications (client-side routing)
+    "spa": true,
+    // Long-term cache headers for content-hashed assets ONLY
+    "immutable": [
+      "/assets/*"
+    ],
+    // Custom response headers
+    // NOTE: Do NOT set X-Frame-Options or frame-ancestors headers as Telegram Mini Apps render in iframes!
+    "headers": [
+      {
+        "path": "/*",
+        "set": {
+          "Referrer-Policy": "no-referrer"
+        }
+      }
+    ],
+    "redirects": []
+  }
+}

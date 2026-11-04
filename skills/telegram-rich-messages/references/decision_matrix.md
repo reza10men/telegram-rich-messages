@@ -1,0 +1,125 @@
+# Telegram UI & Agent Decision Matrix (Bot API 10.1–10.3+)
+
+> Strategic guide for conversational AI agents and bot developers to choose the optimal UI element, minimize user friction, and maximize readability and interactivity on Telegram.
+
+---
+
+## 1. The Friction Hierarchy (Lower is Better)
+
+Typing on mobile keyboards is slow, cumbersome, and error-prone. Agents should always prioritize Rich UI elements to eliminate unnecessary text entry:
+
+```
+Level 0: Reaction (0 Taps)           → Instant acknowledgment / status signal
+Level 1: In-Text Button (1 Tap)      → Binary choice, navigation, trigger action
+Level 2: Monospace Auto-Copy (1 Tap) → Data extraction (IDs, tokens, addresses, hashes)
+Level 3: Drawer Expansion (1 Tap)    → Progressive disclosure of secondary info
+Level 4: Text Reply (Many Taps)      → High friction (only when open input is mandatory)
+```
+
+---
+
+## 2. Comprehensive Scenario Decision Matrix
+
+| Scenario / Goal | Recommended Telegram UI | Why / UX Advantage |
+| :--- | :--- | :--- |
+| **Instant Acknowledgment** | **Message Reaction** (`👍`, `⚡`, `✍️`, `👀`) | **0 friction.** Signals that the bot received the query and is processing without polluting chat history. |
+| **Binary Choice** (Confirm/Cancel, Yes/No, Approve/Reject) | **2-Button Row** (`<tg-button-row>` with `primary`/`danger`) | **1 tap.** Clear visual contrast, prevents ambiguous text answers. |
+| **Multi-Choice Navigation** (Menu, Categories, Actions) | **Vertical Button Stack** (1 button per `<tg-button-row>`) | Easy touch target on mobile screens, labels don't get truncated. |
+| **Destructive Action Gate** (Delete, Clear, Reset) | **Confirm Button Row** (`danger` style + explicit Cancel) | Physical safety gate preventing accidental data loss. |
+| **Extracting Sensitive / Key Data** (IDs, Tokens, Keys, Crypto, Tracking) | **Monospace Block** (`<code>` or `<pre>`) | **Tap-to-Copy:** Mobile Telegram allows users to tap once to copy the entire code block directly to clipboard. |
+| **Multi-Metric / Financial / Product Data** | **Native HTML Table** (`<table bordered striped compact>`) | Responsive, native borders, aligned columns without monospace font distortion. |
+| **Long Supplementary Information / Technical Logs** | **Collapsible Drawer** (`<details>` & `<summary>`) | Keeps chat clean and prevents mobile message scrolling fatigue while preserving full details. |
+| **Real-Time Live AI Streaming** | **Ephemeral Draft** (`sendRichMessageDraft` with `<tg-thinking>`) | Smooth animated typing preview; native Stop button; zero spam in permanent history. |
+| **Final Verified Response** | **Persistent Message** (`sendRichMessage`) | Permanent record, supports native button grids and styled canvas elements. |
+| **Progressive Task Lifecycle** | **In-Place Message Editing** (`editMessageText`) | Transforms state dynamically (e.g. `⏳ Processing...` → `✅ Order Confirmed`) without new message notifications. |
+| **Visual Gallery / E-commerce Catalog** | **Carousel (`<tg-slideshow>`) or Grid (`<tg-collage>`)** | Swipeable media cards or compact photo grid embedded right into the article. |
+| **Formulas / Scientific Derivations** | **Native LaTeX** (`<tg-math>`, `$...$`, `$$...$$`) | Crisp vector rendering of mathematical symbols and equations. |
+
+---
+
+## 3. The "Auto-Copy" (Tap-to-Copy) Mobile Pattern
+
+On Telegram iOS and Android clients, tapping an inline monospace block (`<code>`) or preformatted block (`<pre>`) **instantly copies its content to the user's clipboard** without needing a long-press or selection handle.
+
+### When to Apply:
+- **Order IDs & Transaction Hashes:** `<code>#ORD-89214-X</code>`
+- **Cryptocurrency Addresses:** `<code>0x71C...8976</code>`
+- **API Keys & Authorization Tokens:** `<pre>sk-live-99824...</pre>`
+- **Discount & Coupon Vouchers:** `<code>DISCOUNT2026</code>`
+- **Postal Tracking Numbers & Phone Numbers:** `<code>TRK-987214-IR</code>`
+
+### Best Practice Example:
+```html
+<p>سفارش شما با موفقیت ثبت شد. کد پیگیری (برای کپی لمس کنید):</p>
+<p><code>TRK-99281-TEH</code></p>
+```
+
+---
+
+## 4. Button Layout Ergonomics & Rules
+
+### Mobile Touch Targets:
+1. **1 Button per Row:** Use whenever button labels contain more than 15 characters, or for primary Call-to-Action (CTA) items:
+   ```html
+   <tg-button-row align="center">
+     <tg-button type="callback_data" data="view_invoice" style="primary">💳 مشاهده فاکتور نهایی</tg-button>
+   </tg-button-row>
+   ```
+2. **2 Buttons per Row:** Ideal for binary choices and balanced actions:
+   ```html
+   <tg-button-row align="center">
+     <tg-button type="callback_data" data="approve" style="success">✅ تأیید</tg-button>
+     <tg-button type="callback_data" data="reject" style="danger">❌ لغو</tg-button>
+   </tg-button-row>
+   ```
+3. **3 to 4 Buttons per Row:** Only for compact numbers, pagination (`⬅️`, `1/5`, `➡️`), or short emojis.
+4. **Maximum Limits:** Maximum **8 buttons per row**, maximum **10 rows** per message.
+
+### Button Style Guidelines:
+- `primary`: Default bold/accent action (Submit, Pay, Continue).
+- `success`: Positive confirmation (Approve, Complete, Pay).
+- `danger`: Irreversible or negative actions (Delete, Cancel, Reject).
+- `link`: Borderless text link — **strictly restricted to `type="callback_data"`**.
+
+### 4.1. Action Bar (Bottom) vs. True Inline Button Decision Table
+
+Telegram docs designate all `<tg-button>` tags as "In-text buttons", causing AI models to misplace action bars inside text paragraphs or wrongly downgrade to legacy monochrome `reply_markup`. Use this mapping:
+
+| User Intent / Phrases | Recommended Layout | Tag & Placement Rule |
+| :--- | :--- | :--- |
+| **"دکمه شیشه‌ای"**, **"دکمه رنگی"**, **"دکمه‌ها پایین باشن"**, **"Action buttons"**, Confirmation/Cancel | **Behavior A: Action Bar (Bottom)** | Wrap inside `<tg-button-row align="center">` at the **very bottom of the message**. Zero trailing text, footers, or paragraphs below it. |
+| **"دکمه داخل متن"**, **"کنار کلمه"**, **"Inline button"**, Contextual badge, Copy promo code in text | **Behavior B: True Inline Button** | Embed `<tg-button>` directly inside `<p>...</p>` alongside words. Keeps narrative flowing without row breaks. |
+| **Monochrome legacy keyboard** without color or Rich Canvas | **Legacy `reply_markup`** | Use only when explicitly requested for legacy bot clients without Rich Message support. |
+
+---
+
+## 5. Decision Rule: Plain Message vs. Rich Message Canvas
+
+When should an AI agent generate a standard message vs invoking the full Rich Message canvas?
+
+```
+Rule of Thumb:
+- Length ≤ 3 lines AND no structured data:
+  → Send standard text message or emoji reaction.
+- Length > 3 lines OR contains:
+  * Tables / Tabular comparisons
+  * Financial receipts / Invoices / Dashboards
+  * Interactive action buttons
+  * Multi-section articles with collapsible drawers (<details>)
+  * Mathematical equations (LaTeX)
+  * Live AI reasoning status (<tg-thinking>)
+  → ALWAYS invoke Telegram Rich Message Canvas (sendRichMessage / sendRichMessageDraft).
+```
+
+---
+
+## 6. Multilingual & RTL Considerations
+
+### CJK (Chinese, Japanese, Korean) Alignment:
+In traditional monospaced text, CJK characters and emojis are double-width (East Asian Wide), causing ASCII/Markdown tables to misalign.  
+**Solution in Bot API 10.1+:** Use native HTML `<table bordered striped compact>` which completely eliminates monospace alignment issues across all scripts. If falling back to plain text, use bulleted lists instead.
+
+### RTL (Persian, Arabic, Hebrew, Urdu):
+- Always include `"is_rtl": true` in `InputRichMessage`.
+- In RTL tables, column alignment defaults naturally to right. Use `align="center"` for numeric data and status tags.
+- For mixed Persian/Latin text (e.g. IDs, English brand names), place English codes inside `<code>...</code>` to prevent directional text flips (BiDi glitches).
