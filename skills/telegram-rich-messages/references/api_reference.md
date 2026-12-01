@@ -268,7 +268,7 @@ interface ReplyParameters {
 | `<tg-collage>` | Multi-media mosaic grid | Works with `<figcaption>` and `<cite>` |
 | `<tg-slideshow>` | Touch-swipeable carousel slideshow | Works with `<figcaption>` and `<cite>` |
 | `<tg-document>` | Embedded file/document block (Added in 10.3) | `src="https://..."` or `src="tg://document?id=..."` |
-| `<tg-map>` | Native interactive map preview | `lat`, `long`, `zoom`, `width`, `height` (self-closing). **Zoom range unverified:** this skill lists `zoom="0-24"`; other sources mirroring the official docs say 13–20. Verify against core.telegram.org. Map also supports a caption in blocks mode. |
+| `<tg-map>` | Native interactive map preview | `lat`, `long`, `zoom="0-24"`, `width`, `height` (self-closing). **Official (verified 2026-12-02, `InputRichBlockMap`): zoom 0–24** — the 13–20 figure in some mirrors is wrong. Width/height 0–10000 each, total ≤10000, ratio ≤20. Map also supports a caption in blocks mode. |
 | `<tg-math>` | Inline LaTeX mathematical equation | None (or `$formula$` in Markdown) |
 | `<tg-math-block>` | Display block LaTeX equation in HTML mode | None (or `$$...$$` in Markdown) |
 | `<tg-time>` | Adaptive locale-aware time formatter | `unix="1710000000"`, `format="wDT"` (regex: `r\|w?[dD]?[tT]?`). Markdown form: `![text](tg://time?unix=…&format=…)` |
@@ -312,7 +312,7 @@ See SKILL.md §5.3 for the full table: `**`/`__` bold, `*`/`_` italic, `~~` stri
 ```
 
 - **Row Alignment:** `align="left"`, `align="center"`, `align="right"`.
-- **Button Limits:** Max 8 buttons per `<tg-button-row>`, max 10 rows per message.
+- **Button Limits:** Max 8 buttons per `<tg-button-row>` (official). No official limit on rows per message; the skill recommends at most 10 rows for readability.
 - **Button Styles:**
   - `primary`: Telegram accent blue.
   - `success`: Positive action green.

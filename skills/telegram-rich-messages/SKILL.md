@@ -55,7 +55,7 @@ Deviation from these rules produces API validation errors (HTTP 400), rejected p
 3. **Safe Character Threshold (<8,000 Chars — UNOFFICIAL HEURISTIC):**  
    While Telegram's hard limit is 32,768 UTF-8 characters, desktop and legacy clients suffer from silent truncation when messages contain large tables exceeding ~8,000 characters. For long articles, wrap supplementary sections inside `<details><summary>...</summary>...</details>`. **Note:** the 8,000 figure is this skill's own heuristic, not an official Telegram limit — the other numbers in this section (32,768 / 500 / 16 / 50 / 20) are official.
 4. **Button Tags & Grids:**  
-   NEVER use standard HTML `<button>`. ALWAYS use `<tg-button>` enclosed in `<tg-button-row align="left|center|right">`. Maximum **8 buttons per row** (official), maximum **10 rows per message (skill guideline — UNVERIFIED in official docs; no 10-row limit was found in the official Bot API 10.1–10.5 changelog or rich-message docs, so treat it as a conservative design cap, not a contractual limit)**.
+   NEVER use standard HTML `<button>`. ALWAYS use `<tg-button>` enclosed in `<tg-button-row align="left|center|right">`. Maximum **8 buttons per row** (official, `InputRichBlockButtons`: "List of 1-8 buttons to send"). There is **no official limit on button rows per message** — verified 2026-12-02 against core.telegram.org/bots/api: the official Rich Message Limits list (32,768 chars, 500 blocks, 16 nesting, 50 media, 20 columns) has no row limit and "10 rows" appears nowhere in the official docs. The skill **recommends at most 10 rows** for readability (design guideline only; the validator warns, it does not reject).
 5. **Button Style Constraints:**  
    `style="link"` (borderless text hyperlink) is valid **strictly and only** for `type="callback_data"`. It is forbidden on `url` or `web_app` buttons.
 6. **Web App Button Scope:**  
@@ -356,7 +356,7 @@ Telegram Rich Messages support a focused subset of semantic HTML tags optimized 
 | `<tg-collage>` | Multi-media mosaic grid | Works with `<figcaption>` and `<cite>` |
 | `<tg-slideshow>` | Touch-swipeable carousel slideshow | Works with `<figcaption>` and `<cite>` |
 | `<tg-document>` | Embedded file/document block (Added in Bot API 10.3) | `src` (HTTPS or `tg://document?id=...`) |
-| `<tg-map>` | Native interactive map preview | `lat`, `long`, `zoom`, `width`, `height` (self-closing). **Zoom range unverified:** this skill lists `zoom="0-24"`; other sources mirroring the official docs say `RichBlockMap.zoom` is 13–20. Verify against core.telegram.org before asserting either. Map also supports a caption (`RichBlockCaption`) in blocks mode. |
+| `<tg-map>` | Native interactive map preview | `lat`, `long`, `zoom="0-24"`, `width`, `height` (self-closing). **Official (verified 2026-12-02, `InputRichBlockMap` on core.telegram.org/bots/api): zoom 0–24** — the 13–20 figure found in some mirrors is wrong. Width/height 0–10000 each, width+height must not exceed 10000 in total, width:height ratio at most 20. Map also supports a caption (`RichBlockCaption`) in blocks mode. |
 | `<tg-math>` | Inline LaTeX mathematical equation | None (or `$formula$` in Markdown) |
 | `<tg-math-block>` | Display block LaTeX equation in HTML mode | None (or `$$...$$` in Markdown) |
 | `<tg-time>` | Adaptive locale-aware time formatter | `unix="1710000000"`, `format="wDT"` (regex: `r\|w?[dD]?[tT]?`). Markdown form: `![text](tg://time?unix=…&format=…)` |
@@ -432,7 +432,7 @@ interface InputRichBlockDetails { summary: RichText; blocks: InputRichBlock[]; i
 interface InputRichBlockBlockQuotation { blocks: InputRichBlock[]; credit?: RichText; }
 interface InputRichBlockExpandableBlockQuotation { blocks: InputRichBlock[]; credit?: RichText; }  // 10.5: blocks, NOT text
 interface InputRichBlockPullQuotation { blocks: InputRichBlock[]; credit?: RichText; }
-interface InputRichBlockMap { location: { latitude: number; longitude: number }; zoom?: number; width?: number; height?: number; caption?: RichBlockCaption; }
+interface InputRichBlockMap { location: { latitude: number; longitude: number }; zoom?: number; // 0-24, official (InputRichBlockMap, verified 2026-12-02) width?: number; // 0-10000, width+height <= 10000, ratio <= 20 height?: number; caption?: RichBlockCaption; }
 interface InputRichBlockCollage { blocks: InputRichBlock[]; caption?: RichBlockCaption; }
 interface InputRichBlockSlideshow { blocks: InputRichBlock[]; caption?: RichBlockCaption; }
 interface RichBlockCaption { text: RichText; credit?: RichText; }
@@ -605,7 +605,7 @@ On Telegram mobile (Android & iOS), tapping a monospaced element (`<code>...</co
 - **1 Button per Row:** Use for primary Call-to-Action (CTA) items or long button text (>15 characters).
 - **2 Buttons per Row:** Ideal for binary choices (`Approve` / `Reject`, `Yes` / `No`).
 - **3 to 4 Buttons per Row:** Only for pagination (`⬅️`, `1/5`, `➡️`) or compact numbers.
-- **Max Limits:** Maximum 8 buttons per `<tg-button-row>`, maximum 10 rows per message (skill guideline — unverified in official docs, see Hard Rule 4).
+- **Max Limits:** Maximum 8 buttons per `<tg-button-row>` (official); no official limit on rows per message — the skill recommends at most 10 rows for readability (see Hard Rule 4).
 
 ### 8.4. Plain Reply vs. Rich Canvas Decision Rule
 - **Length ≤ 3 lines AND simple conversational text:** Send standard message or reaction.

@@ -77,7 +77,7 @@ On Telegram iOS and Android clients, tapping an inline monospace block (`<code>`
    </tg-button-row>
    ```
 3. **3 to 4 Buttons per Row:** Only for compact numbers, pagination (`⬅️`, `1/5`, `➡️`), or short emojis.
-4. **Maximum Limits:** Maximum **8 buttons per row**, maximum **10 rows** per message (skill guideline — unverified in official docs, see SKILL.md Hard Rule 4).
+4. **Maximum Limits:** Maximum **8 buttons per row** (official). No official limit on rows per message — the skill recommends at most 10 rows for readability (see SKILL.md Hard Rule 4).
 
 ### Button Style Guidelines:
 - `primary`: Default bold/accent action (Submit, Pay, Continue).

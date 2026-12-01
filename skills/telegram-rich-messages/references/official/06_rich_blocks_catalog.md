@@ -73,4 +73,5 @@ This document catalogs every official Block type supported in Telegram Rich Mess
 ### 4. `InputRichBlockMap`
 - Embeds interactive map preview.
 - Constraints: `width + height <= 10,000`, `width/height <= 20`.
+- `zoom`: Integer, optional, **0–24** (official `InputRichBlockMap`, verified 2026-12-02 against core.telegram.org/bots/api; the 13–20 figure in some mirrors is wrong).
 - Syntax: `<tg-map lat="35.6892" long="51.3890" zoom="15" width="600" height="400"/>`

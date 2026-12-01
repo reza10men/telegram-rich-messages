@@ -30,6 +30,9 @@ MAX_NESTING_DEPTH = 16
 MAX_MEDIA_ATTACHMENTS = 50
 MAX_TABLE_COLUMNS = 20
 MAX_BUTTONS_PER_ROW = 8
+# Recommended (not official) cap on button rows per message: the official Bot API
+# sets no per-message row limit (verified 2026-12-02, core.telegram.org/bots/api).
+# Enforced as a WARNING in validate_rich_content, never as a rejection.
 MAX_BUTTON_ROWS = 10
 WIDGET_MAX_CHAT_DATA_BYTES = 1024
 WIDGET_MAX_PUBLIC_DATA_BYTES = 1024
@@ -357,9 +360,15 @@ def validate_rich_content(content: str, content_type: str = "markdown", is_draft
         )
 
     # 4. Button rows and button attribute validation
+    # NOTE (verified 2026-12-02 against core.telegram.org/bots/api): the official
+    # Rich Message Limits list (32768 chars, 500 blocks, 16 nesting, 50 media,
+    # 20 columns) contains NO per-message button-row limit, and "10 rows" appears
+    # nowhere in the official docs. InputRichBlockButtons only limits each row to
+    # 1-8 buttons. So >10 rows is a WARNING (design guideline for readability),
+    # not a rejection — the validator must not block a message Telegram accepts.
     button_rows = re.findall(r'<tg-button-row(?:\s+[^>]*)?>(.*?)</tg-button-row>', content, re.DOTALL | re.IGNORECASE)
     if len(button_rows) > MAX_BUTTON_ROWS:
-        issues.append(f"Button rows ({len(button_rows)}) exceed Telegram maximum ({MAX_BUTTON_ROWS} rows per message).")
+        warnings.append(f"Button rows ({len(button_rows)}) exceed the skill's recommended maximum ({MAX_BUTTON_ROWS} rows per message). This is a design guideline only — the official Bot API sets no per-message row limit (only 1-8 buttons per row).")
     # align must be left/center/right
     for _row_tag in re.finditer(r'<tg-button-row\s+([^>]+)>', content, re.IGNORECASE):
         _al = re.search(r'align=["\']([^"\']+)["\']', _row_tag.group(1), re.IGNORECASE)
