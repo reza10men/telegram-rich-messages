@@ -2,9 +2,9 @@
 
 # Telegram Rich Messages and Serverless Toolkit
 
-Validation tools, templates, and agent skills for building Telegram Rich Messages (Bot API 10.1–10.3+) and hosting bot backends on Telegram serverless infrastructure.
+Validation tools, templates, and agent skills for building Telegram Rich Messages (Bot API 10.1–10.5) and hosting bot backends on Telegram serverless infrastructure.
 
-[![Telegram Bot API](https://img.shields.io/badge/Telegram_Bot_API-10.1_to_10.3%2B-blue.svg)](https://core.telegram.org/bots/api)
+[![Telegram Bot API](https://img.shields.io/badge/Telegram_Bot_API-10.1_to_10.5-blue.svg)](https://core.telegram.org/bots/api)
 [![Platform](https://img.shields.io/badge/Platform-Claude_Code_|_OpenClaw_|_Cursor_|_Hermes-brightgreen.svg)]()
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero_External-orange.svg)]()
 [![License](https://img.shields.io/badge/License-MIT-purple.svg)]()
@@ -31,6 +31,15 @@ This repository packages specifications, validation scripts, and templates into 
 - Right-to-left layout renders properly across Persian, Arabic, Hebrew, and Urdu with `"is_rtl": true`.
 - One-tap copying on mobile for crypto addresses, order IDs, and voucher codes wrapped in `<code>` or `<pre>`.
 - Serverless hosting runs bot handlers, Mini App endpoints, and managed SQLite directly on Telegram infrastructure without external servers.
+
+### What's new in Bot API 10.4 and 10.5
+
+- **HTML widgets (10.4, Nov 9, 2026):** `sendWidget`, `sendSharedWidget`, `answerWidgetQuery`, `editMessageWidgetData`, `editSharedWidgetData` — a sandboxed HTML document (32,768 bytes raw / 4,096 bytes compressed) inside a message. **Blocked for general bots in production since Nov 13, 2026** (`400 INPUT_MEDIA_WIDGET_NOT_ALLOWED`); 10.5 did not restore them.
+- **Ephemeral callback-only replies (10.4):** `sendRichMessage` can reply ephemerally with only `callback_query_id`, without `receiver_user_id` or `chat_id`.
+- **Quote rich messages (10.4):** `ReplyParameters.quote_rich_texts` and `TextQuote.rich_texts`.
+- **New entity types (10.4):** `ton_address` and `bank_card_number`.
+- **Expandable block quotations (10.5, breaking):** in `blocks` mode, `RichBlockExpandableBlockQuotation` / `InputRichBlockExpandableBlockQuotation` use `blocks`, not `text`.
+- **`setMySettings` and `BotFullInfo` (10.5, Nov 22, 2026):** change bot settings from code, including `callback_query_mode`; `getMe` now returns `BotFullInfo`, not `User`.
 
 ---
 
@@ -87,7 +96,7 @@ If you use Cursor or Windsurf rules, point `.cursor/rules` or `.windsurfrules` t
 │   │   │   ├── api_reference.md                # Tag catalogue and TypeScript interfaces
 │   │   │   ├── decision_matrix.md              # UX friction levels and interaction patterns
 │   │   │   ├── troubleshooting.md              # Limits, client quirks, and error resolutions
-│   │   │   └── official/                       # Telegram Bot API 10.1–10.3 changelogs
+│   │   │   └── official/                       # Telegram Bot API 10.1–10.5 changelogs
 │   │   └── scripts/
 │   │       ├── converter.py                    # Pre-flight payload validator
 │   │       ├── publish.py                      # CLI publisher and streaming client

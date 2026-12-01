@@ -146,7 +146,7 @@ interface ReplyParameters {
 
 ---
 
-## 6. Complete Official HTML Tag Catalog (Bot API 10.1–10.3+)
+## 6. Complete Official HTML Tag Catalog (Bot API 10.1–10.5)
 
 | Tag | Purpose | Supported Attributes |
 | :--- | :--- | :--- |

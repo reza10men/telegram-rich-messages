@@ -1,6 +1,6 @@
 # Telegram Bot API Official Spec Links & Index
 
-All official Telegram documentation files for Bot API 10.1–10.3+ Rich Messages are mirrored in:
+All official Telegram documentation files for Bot API 10.1–10.5 Rich Messages are mirrored in:
 - `docs/telegram_official_docs/01_rich_messages_specification.md`
 - `docs/telegram_official_docs/02_send_rich_message.md`
 - `docs/telegram_official_docs/03_send_rich_message_draft.md`

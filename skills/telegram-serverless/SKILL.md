@@ -423,7 +423,7 @@ const data = await res.json();
 
 ## 10. Integration with Telegram Rich Messages
 
-Serverless handlers and endpoints serve as the high-speed backend dispatcher for Telegram Rich Messages (Bot API 10.1–10.3+).
+Serverless handlers and endpoints serve as the high-speed backend dispatcher for Telegram Rich Messages (Bot API 10.1–10.5).
 
 ```javascript
 import { api } from 'sdk';

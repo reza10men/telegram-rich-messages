@@ -6,6 +6,8 @@ Introduced in Bot API 10.2 and enhanced in Bot API 10.3, ephemeral messages allo
 
 In Bot API 10.3, the parameter `ephemeral_message_parameters` was added directly to `sendRichMessage`.
 
+In Bot API 10.4, a callback-only ephemeral reply is possible: `ephemeral_message_parameters` with only `callback_query_id`, without `receiver_user_id`, and `chat_id` is optional in that case.
+
 ---
 
 ## `EphemeralMessageParameters` Object

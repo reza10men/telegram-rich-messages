@@ -1,6 +1,6 @@
 ---
 name: telegram-messaging
-description: Comprehensive architect, formatter, publisher, and deployer for Telegram Rich Messages (Bot API 10.1-10.3+), articles, native GFM tables, LaTeX mathematical expressions, interactive button grids, collapsible drawers, galleries/carousels, live AI streaming, and Telegram Serverless (tgcloud) bot backend hosting.
+description: Comprehensive architect, formatter, publisher, and deployer for Telegram Rich Messages (Bot API 10.1-10.5), articles, native GFM tables, LaTeX mathematical expressions, interactive button grids, collapsible drawers, galleries/carousels, live AI streaming, and Telegram Serverless (tgcloud) bot backend hosting.
 platforms: [windows, linux, macos]
 metadata:
   openclaw:
@@ -10,9 +10,9 @@ metadata:
     tags: [telegram, rich-message, telegram-article, formatting, markdown, latex, gfm, articles, native-tables, ai-streaming, bot-api, serverless, tgcloud, mini-app, handlers, sqlite]
 ---
 
-# Telegram Rich Messages & Articles Engine (Bot API 10.1–10.3+)
+# Telegram Rich Messages & Articles Engine (Bot API 10.1–10.5)
 
-> **Official Telegram Bot API:** 10.1+ (with incremental enhancements in 10.2 and 10.3)  
+> **Official Telegram Bot API:** 10.1+ (with incremental enhancements in 10.2, 10.3, 10.4 (Nov 9, 2026) and 10.5 (Nov 22, 2026))  
 > **Skill Purpose:** Authoritative engineering specification, validation rules, formatting patterns, API method signatures, and production toolkits for rendering native canvas mini-documents, articles, data tables, LaTeX formulas, interactive button rows, and live AI streaming within Telegram chats — plus deploying the bot backend that serves them onto Telegram's own infrastructure via Serverless (`tgcloud`).  
 > **Compatibility:** Claude Code, OpenClaw (`openclaw skill install telegram-messaging`), Hermes Agent, and Cursor.
 
@@ -26,11 +26,14 @@ metadata:
 
 ## 1. Principles & Architecture
 
-Telegram Rich Messages (introduced in Bot API 10.1 and enhanced in 10.2 & 10.3) represent a paradigm shift from legacy 4,096-character single-thread plain text to a **native block-based mini-document canvas**.
+> **Bot API 10.4–10.5 (Nov 2026):** HTML widgets via `sendWidget` (blocked for general bots in production since Nov 13, 2026), ephemeral callback-only replies, `quote_rich_texts`, `ton_address` / `bank_card_number` entities, expandable block quotations now use `blocks` instead of `text` (10.5, breaking), and `setMySettings` / `BotFullInfo` with `getMe` returning `BotFullInfo`. See `skills/telegram-rich-messages/SKILL.md` §3.4–3.6 for details.
+
+
+Telegram Rich Messages (introduced in Bot API 10.1 and enhanced in 10.2, 10.3, 10.4 & 10.5) represent a paradigm shift from legacy 4,096-character single-thread plain text to a **native block-based mini-document canvas**.
 
 ### Legacy Messages vs. Rich Messages
 
-| Capability | Standard Message (Legacy) | Rich Message (Bot API 10.1–10.3+) |
+| Capability | Standard Message (Legacy) | Rich Message (Bot API 10.1–10.5) |
 | :--- | :--- | :--- |
 | **Max Character Limit** | 4,096 UTF-8 characters | **32,768 UTF-8 characters (8x increase)** |
 | **Data Tables** | Not supported (simulated with mono `code`) | **Native tables with borders (`bordered`), stripes (`striped`), compact density (`compact`), cell merging (`colspan`/`rowspan`), and cell alignment** |

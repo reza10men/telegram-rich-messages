@@ -1,4 +1,4 @@
-# Telegram UI & Agent Decision Matrix (Bot API 10.1–10.3+)
+# Telegram UI & Agent Decision Matrix (Bot API 10.1–10.5)
 
 > Strategic guide for conversational AI agents and bot developers to choose the optimal UI element, minimize user friction, and maximize readability and interactivity on Telegram.
 

@@ -537,7 +537,7 @@ await api.editMessageText({ chat_id, message_id, text: 'Updated' });
 await api.answerCallbackQuery({ callback_query_id, text: 'Done' });
 ```
 
-- **The response envelope is unwrapped.** The Bot API normally wraps results in `{ ok: true, result: … }`; `api` returns the result directly — `getMe()` resolves to the user object, not a wrapper.
+- **The response envelope is unwrapped.** The Bot API normally wraps results in `{ ok: true, result: … }`; `api` returns the result directly — `getMe()` resolves to the `BotFullInfo` object (Bot API 10.5; previously `User`), not a wrapper.
 - **Parameters use the Bot API's own snake_case names** (`chat_id`, `message_id`, `reply_markup`, …).
 - **Failures throw `BotApiError`.** When the Bot API returns `{ ok: false }`, the call throws instead of returning a falsy value, so you can't accidentally ignore it.
 

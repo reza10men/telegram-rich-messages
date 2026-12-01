@@ -1,4 +1,4 @@
-# Complete Rich Blocks Catalog (Bot API 10.1–10.3+)
+# Complete Rich Blocks Catalog (Bot API 10.1–10.5)
 > Source: https://core.telegram.org/bots/api/types/inputrichblock.md
 
 This document catalogs every official Block type supported in Telegram Rich Messages.
@@ -18,7 +18,7 @@ This document catalogs every official Block type supported in Telegram Rich Mess
 | `InputRichBlockAnchor` | `<a name="..."></a>` | Target jump anchor for intra-document linking |
 | `InputRichBlockList` | `<ul>`, `<ol>` | Bulleted or numbered lists with nested `<li>` items |
 | `InputRichBlockBlockQuotation` | `<blockquote>` (or `>`) | Blockquote block |
-| `InputRichBlockExpandableBlockQuotation` | `<blockquote expandable>` | Collapsible/expandable quote block (Added in 10.3) |
+| `InputRichBlockExpandableBlockQuotation` | `<blockquote expandable>` | Collapsible/expandable quote block (Added in 10.3; in `blocks` mode since 10.5 use `blocks`, not `text`) |
 | `InputRichBlockPullQuotation` | `<aside>` with `<cite>` | Magazine pull-quote with centered emphasis and citation |
 | `InputRichBlockCollage` | `<tg-collage>` | Mosaic multi-image/video collage grid |
 | `InputRichBlockSlideshow` | `<tg-slideshow>` | Touch-swipeable carousel gallery with pagination |
