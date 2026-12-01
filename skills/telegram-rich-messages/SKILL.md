@@ -264,23 +264,100 @@ Returns the sent `Message`.
 
 ### 3.5. Bot API 10.5 — `setMySettings`, `BotFullInfo`, and Callback-Query Mode (Nov 22, 2026)
 
-- **`setMySettings`:** Change bot settings from code instead of @BotFather. All 14 parameters are optional; returns `True`. The full list:
-  - Inline mode: `supports_inline_queries`, `inline_query_placeholder`, `needs_inline_query_location`, `inline_feedback_share_denominator`
-  - Groups and privacy: `can_join_groups`, `can_read_all_group_messages`
-  - Features: `can_connect_to_business`, `can_manage_bots`, `supports_guest_queries`, `supports_join_request_queries`, `can_communicate_with_bots` (bot-to-bot communication)
-  - Topics in private chats: `has_topics_enabled`, `allows_users_to_create_topics`, `has_topic_sidebar`
-  - Callback queries: `callback_query_mode`
-- **Validation / side-effects:**
-  - `inline_feedback_share_denominator` must be 1, 10, 100, 1000, or 0 (0 turns feedback off).
-  - `callback_query_mode` must be `"default"`, `"auto"`, or `"inline"` (anything else is a 400).
-  - `has_topic_sidebar` only takes effect while `has_topics_enabled` is on.
-  - `can_read_all_group_messages: true` (privacy mode off) has no effect in groups where the bot already is — re-add the bot or make it an admin for the change to apply there.
-- **`BotFullInfo` (BREAKING):** `getMe` now returns `BotFullInfo`, not `User`. Full `BotFullInfo` fields: `id`, `is_bot`, `first_name`, `username` (optional), `active_usernames` (optional), `can_join_groups`, `can_read_all_group_messages`, `supports_guest_queries`, `supports_inline_queries`, `inline_query_placeholder` (optional), `needs_inline_query_location`, `inline_feedback_share_denominator`, `can_connect_to_business`, `can_manage_bots`, `supports_join_request_queries`, `can_communicate_with_bots`, `has_topics_enabled`, `allows_users_to_create_topics`, `has_topic_sidebar`. New fields vs. the old `getMe`: `active_usernames`, `inline_query_placeholder`, `needs_inline_query_location`, `has_topic_sidebar`. `BotFullInfo` has **no** `last_name`, `language_code`, or `is_premium`. A plain `User` now holds only: `id`, `is_bot`, `first_name`, `last_name`, `username`, `language_code`, `is_premium`, `added_to_attachment_menu`. Code that types `getMe` as `User` or reads getMe-only fields from other `User` objects will break.
-- **`callback_query_mode` — `auto` vs. `inline` are different:**
-  - `"default"`: callbacks always arrive with the `message` field.
-  - `"auto"`: callbacks arrive with `inline_message_id` instead of `message` **only when the message is inaccessible** to the bot; otherwise `message` is used.
-  - `"inline"`: callbacks **always** arrive with `inline_message_id` instead of `message`.
-  Handlers must accept a missing `message` whenever the mode is not `default`.
+Source: core.telegram.org/bots/api — `setMySettings`, `BotFullInfo`, `User`, `CallbackQuery`, `getMe`. Verified 2026-12-02.
+
+#### `setMySettings` — change bot settings from code instead of @BotFather
+
+All **15** parameters are optional; settings that aren't specified remain unchanged. Returns `True` on success.
+
+| Parameter | Type | What it does |
+| :--- | :--- | :--- |
+| `supports_inline_queries` | Boolean | `true` enables inline mode, `false` disables it |
+| `inline_query_placeholder` | String | Placeholder shown in the input field after the bot's username. Pass an empty string to use the default placeholder |
+| `needs_inline_query_location` | Boolean | `true` requests the user's location with every inline query, `false` stops requesting it |
+| `inline_feedback_share_denominator` | Integer | The bot receives 1 out of N chosen inline results. Must be one of 1, 10, 100, or 1000. Pass 0 to stop receiving chosen inline results |
+| `can_join_groups` | Boolean | `true` allows adding the bot to groups, `false` disallows it |
+| `can_read_all_group_messages` | Boolean | `true` **disables privacy mode** (bot sees all group messages), `false` enables it |
+| `can_connect_to_business` | Boolean | `true` allows connecting the bot to user accounts to manage them |
+| `can_manage_bots` | Boolean | `true` allows creating other bots controlled by this bot |
+| `supports_guest_queries` | Boolean | `true` allows guest queries from chats the bot isn't a member of |
+| `supports_join_request_queries` | Boolean | `true` allows assigning the bot to process join-request queries |
+| `has_topics_enabled` | Boolean | `true` enables forum topic mode in private chats with the bot |
+| `allows_users_to_create_topics` | Boolean | `true` allows users to create and delete topics in private chats with the bot |
+| `has_topic_sidebar` | Boolean | `true` shows topics in private chats with the bot in a sidebar |
+| `can_communicate_with_bots` | Boolean | `true` allows the bot to communicate with other bots in groups, private chats, and through business accounts |
+| `callback_query_mode` | String | `"default"` \| `"auto"` \| `"inline"` — see below |
+
+**Validation / side-effects:**
+- `inline_feedback_share_denominator` must be 1, 10, 100, 1000, or 0 (anything else is a 400).
+- `callback_query_mode` must be `"default"`, `"auto"`, or `"inline"` (anything else is a 400).
+- `has_topic_sidebar` only takes effect while `has_topics_enabled` is on.
+- `can_read_all_group_messages: true` (privacy mode off) has no effect in groups where the bot already is — re-add the bot or make it an admin for the change to apply there.
+
+```json
+{ "supports_inline_queries": true, "inline_query_placeholder": "Search…", "callback_query_mode": "auto" }
+```
+
+#### `BotFullInfo` (BREAKING) — `getMe` now returns `BotFullInfo`, not `User`
+
+`getMe` takes no parameters and returns a `BotFullInfo` object. Full field list (18 fields):
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| `id` | Integer | Bot id (up to 52 significant bits — use 64-bit int) |
+| `is_bot` | True | Always `true` |
+| `first_name` | String | Bot's first name |
+| `username` | String, optional | Bot's username |
+| `active_usernames` | Array of String, optional | All active usernames of the bot (new in 10.5) |
+| `can_join_groups` | Boolean | Bot can be added to groups |
+| `can_read_all_group_messages` | Boolean | `true` if privacy mode is disabled |
+| `supports_guest_queries` | Boolean | Guest queries from chats it isn't a member of |
+| `supports_inline_queries` | Boolean | Inline queries supported |
+| `inline_query_placeholder` | String, optional | Placeholder; omitted if the default is used (new in 10.5) |
+| `needs_inline_query_location` | Boolean | Requests user location with every inline query (new in 10.5) |
+| `can_connect_to_business` | Boolean | Can be connected to a user account to manage it |
+| `has_main_web_app` | Boolean | Bot has a main Web App |
+| `has_topics_enabled` | Boolean | Forum topic mode enabled in private chats |
+| `allows_users_to_create_topics` | Boolean | Users may create/delete topics in private chats |
+| `has_topic_sidebar` | Boolean | Topics in private chats are shown in a sidebar (new in 10.5) |
+| `can_manage_bots` | Boolean | Other bots can be created to be controlled by this bot |
+| `supports_join_request_queries` | Boolean | Bot supports join-request queries |
+
+⚠️ **Do NOT read these from `BotFullInfo` — they are `setMySettings`-only, not `getMe` fields:** `inline_feedback_share_denominator` and `can_communicate_with_bots` and `callback_query_mode` are parameters you *send* to `setMySettings`; `getMe` never returns them. (An earlier version of this skill wrongly listed the first two as `BotFullInfo` fields — fixed 2026-12-02.)
+
+`BotFullInfo` has **no** `last_name`, `language_code`, or `is_premium`. A plain `User` now holds only: `id`, `is_bot`, `first_name`, `last_name` (optional), `username` (optional), `language_code` (optional), `is_premium` (optional), `added_to_attachment_menu` (optional). Code that types `getMe` as `User` or reads getMe-only fields (`can_join_groups`, `supports_inline_queries`, …) from other `User` objects will break.
+
+#### `CallbackQuery` — what arrives when a user presses a button (10.5)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| `id` | String | Unique identifier for this query |
+| `from` | User | Sender |
+| `message` | MaybeInaccessibleMessage, optional | Message sent by the bot with the callback button — present unless `inline_message_id` is used instead (see `callback_query_mode`) |
+| `inline_message_id` | String, optional | Identifier of the message sent via the bot in inline mode. Can also be present for messages sent by the bot, depending on `callback_query_mode` |
+| `chat_instance` | String | Global identifier of the chat the message was sent to (useful for high scores in games) |
+| `data` | String, optional | Data associated with the callback button |
+| `game_short_name` | String, optional | Short name of a Game |
+
+Rules: exactly one of `data` or `game_short_name` is present. `message` is a `MaybeInaccessibleMessage` (`Message` | `InaccessibleMessage`) — it can be an inaccessible message, not a full one. **You must still call `answerCallbackQuery`** even if no notification is needed: clients show a progress bar until you do.
+
+**`callback_query_mode` — `default` vs. `auto` vs. `inline`:**
+- `"default"`: `message` is always used and contains an `InaccessibleMessage` if the message is inaccessible to the bot.
+- `"auto"`: `inline_message_id` is used instead of `message` if the message is inaccessible to the bot; `message` can still contain an inaccessible message if the message has just been deleted.
+- `"inline"`: `inline_message_id` is always used instead of `message`.
+Handlers must accept a missing `message` whenever the mode is not `default` — and must also accept `message` being an `InaccessibleMessage` (only `chat` + `message_id` + `date` are present) in `default`/`auto`.
+
+```python
+# Safe callback handler pattern (works in all three modes)
+def on_callback(query):
+    answer_callback_query(query["id"])  # always answer first
+    if "inline_message_id" in query:
+        edit_message_by_inline_id(query["inline_message_id"], ...)
+    elif query.get("message") and query["message"].get("text") is not None:
+        edit_message(query["message"]["chat"]["id"], query["message"]["message_id"], ...)
+    # else: message is inaccessible (deleted) — nothing to edit
+```
+
 - **Bot invite links:** Owners can invite up to 10 users at once via `https://t.me/botinvite/<bot_username>`; `WriteAccessAllowed` gained `inviter`.
 
 ### 3.6. Other 10.4 Additions Relevant to Rich Messages
@@ -857,6 +934,14 @@ python skills/telegram-rich-messages/scripts/publish.py -t "BOT_TOKEN" -c "12345
 ### E) Send Zero-Friction Reaction (Instant Acknowledgment):
 ```bash
 python skills/telegram-rich-messages/scripts/publish.py -t "BOT_TOKEN" -c "123456789" -m 98765 --react "👍"
+```
+
+### F) Bot Settings (Bot API 10.5):
+```bash
+# Read the bot's current settings (getMe → BotFullInfo)
+python skills/telegram-rich-messages/scripts/publish.py -t "BOT_TOKEN" --get-me
+# Change settings from code — e.g. receive callbacks via inline_message_id when inaccessible
+python skills/telegram-rich-messages/scripts/publish.py -t "BOT_TOKEN" --settings '{"callback_query_mode": "auto"}'
 ```
 
 ---

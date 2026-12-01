@@ -401,6 +401,16 @@ def edit_shared_widget_data(bot_token: str, widget_id: str, public_data=None,
     except Exception as e: return {"ok": False, "error": str(e)}
 
 
+SET_MY_SETTINGS_KEYS = frozenset({
+    "supports_inline_queries", "inline_query_placeholder",
+    "needs_inline_query_location", "inline_feedback_share_denominator",
+    "can_join_groups", "can_read_all_group_messages", "can_connect_to_business",
+    "can_manage_bots", "supports_guest_queries", "supports_join_request_queries",
+    "has_topics_enabled", "allows_users_to_create_topics", "has_topic_sidebar",
+    "can_communicate_with_bots", "callback_query_mode",
+})
+
+
 def set_my_settings(bot_token: str, settings: Dict[str, Any],
                     base_url: str = "https://api.telegram.org") -> Dict[str, Any]:
     """Change bot settings from code (Bot API 10.5, setMySettings).
@@ -409,7 +419,13 @@ def set_my_settings(bot_token: str, settings: Dict[str, Any],
     can_join_groups, can_read_all_group_messages, can_connect_to_business,
     can_manage_bots, supports_guest_queries, supports_join_request_queries,
     has_topics_enabled, allows_users_to_create_topics, has_topic_sidebar,
-    can_communicate_with_bots, callback_query_mode ('default'/'auto'/'inline')."""
+    can_communicate_with_bots, callback_query_mode ('default'/'auto'/'inline').
+    Unspecified settings remain unchanged. NOTE: inline_feedback_share_denominator,
+    can_communicate_with_bots and callback_query_mode are setMySettings-only —
+    getMe (BotFullInfo) never returns them."""
+    _unknown = sorted(set(settings) - SET_MY_SETTINGS_KEYS)
+    if _unknown:
+        return {"ok": False, "error": f"Unknown setMySettings parameter(s): {', '.join(_unknown)}."}
     if "callback_query_mode" in settings and settings["callback_query_mode"] not in ("default", "auto", "inline"):
         return {"ok": False, "error": "callback_query_mode must be 'default', 'auto' or 'inline'."}
     if "inline_feedback_share_denominator" in settings and settings["inline_feedback_share_denominator"] not in (0, 1, 10, 100, 1000):
@@ -468,6 +484,8 @@ def main():
     parser.add_argument("--replace-callback", action="store_true", help="Replace original message with ephemeral view")
     parser.add_argument("--skip-entity-detection", action="store_true", help="Skip automatic URL/mention detection")
     parser.add_argument("--widget-file", help="Send an HTML widget file via sendWidget (Bot API 10.4; blocked for general bots in production since Nov 13, 2026)")
+    parser.add_argument("--settings", help="Change bot settings via setMySettings (Bot API 10.5): JSON object, e.g. '{\"callback_query_mode\": \"auto\"}'")
+    parser.add_argument("--get-me", action="store_true", help="Call getMe and print the bot's BotFullInfo (Bot API 10.5)")
     parser.add_argument("--base-url", default=os.getenv("TELEGRAM_API_BASE", "https://api.telegram.org"), help="Bot API server base URL")
     parser.add_argument("--no-validate", action="store_true", help="Disable pre-flight validation")
 
@@ -478,6 +496,27 @@ def main():
 
     if not token:
         print("❌ Error: Telegram bot token not provided. Use -t or TELEGRAM_BOT_TOKEN environment variable.")
+        sys.exit(1)
+
+    # Bot settings (Bot API 10.5) — no chat_id needed
+    if args.get_me:
+        res = get_bot_full_info(bot_token=token, base_url=args.base_url)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        sys.exit(0 if res.get("ok") else 1)
+    if args.settings:
+        try:
+            settings = json.loads(args.settings)
+        except Exception as e:
+            print(f"❌ Error: --settings must be valid JSON: {e}")
+            sys.exit(1)
+        if not isinstance(settings, dict):
+            print("❌ Error: --settings must be a JSON object.")
+            sys.exit(1)
+        res = set_my_settings(bot_token=token, settings=settings, base_url=args.base_url)
+        if res.get("ok"):
+            print("✅ Bot settings updated.")
+            sys.exit(0)
+        print(f"❌ Failed to update bot settings: {res.get('description') or res.get('error')}")
         sys.exit(1)
 
     # chat_id is optional for an ephemeral callback-only reply (Bot API 10.4)

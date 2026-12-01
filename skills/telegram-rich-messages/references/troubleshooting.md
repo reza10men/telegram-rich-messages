@@ -58,8 +58,8 @@
 - **Fix:** Send `blocks: [...]` (arbitrary nested blocks), not `text: "..."`. HTML mode `<blockquote expandable>` is unchanged.
 
 ### 8. `CallbackQuery` has no `message` field (Bot API 10.5, `callback_query_mode`)
-- **Cause:** With `callback_query_mode: auto` or `inline` (via `setMySettings`), callbacks from buttons in messages the bot sent arrive with `inline_message_id` instead of `message`. The two modes differ: `"auto"` uses `inline_message_id` **only when the message is inaccessible** to the bot; `"inline"` **always** uses `inline_message_id`. `"default"` always uses `message`.
-- **Fix:** Handle a missing `message`; use `inline_message_id` to edit/answer that message. Keep `default` mode unless you need the new behaviour.
+- **Cause:** With `callback_query_mode: auto` or `inline` (via `setMySettings`), callbacks from buttons in messages the bot sent arrive with `inline_message_id` instead of `message`. The three modes: `"default"` always uses `message` (an `InaccessibleMessage` if the message is inaccessible); `"auto"` uses `inline_message_id` only when the message is inaccessible — but `message` can still contain an inaccessible message if it was just deleted; `"inline"` always uses `inline_message_id`.
+- **Fix:** Handle a missing `message` AND a `message` that is an `InaccessibleMessage` (only `chat`, `message_id`, `date`); use `inline_message_id` to edit/answer that message. Keep `default` mode unless you need the new behaviour. Always call `answerCallbackQuery` — clients show a progress bar until you do.
 
 ### 9. `getMe` typed as `User` breaks (Bot API 10.5)
 - **Cause:** `getMe` now returns `BotFullInfo`, and getMe-only fields (`can_join_groups`, `supports_inline_queries`, …) were removed from `User`.

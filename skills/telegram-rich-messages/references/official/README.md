@@ -10,6 +10,7 @@ All official Telegram documentation files for Bot API 10.1–10.5 Rich Messages 
 - `docs/telegram_official_docs/07_ephemeral_messages_parameters.md`
 - `docs/telegram_official_docs/08_date_time_and_custom_emoji_formatting.md`
 - `docs/telegram_official_docs/09_bot_api_10_changelog.md`
+- `docs/telegram_official_docs/10_bot_settings.md`
 
 Canonical Online Sources:
 - Specification: https://core.telegram.org/bots/api/rich-messages.md
