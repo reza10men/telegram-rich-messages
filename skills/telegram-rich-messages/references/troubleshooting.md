@@ -1,6 +1,6 @@
-# Telegram Rich Messages — Troubleshooting & Best Practices (Bot API 10.1–10.3+)
+# Telegram Rich Messages — Troubleshooting & Best Practices (Bot API 10.1–10.5)
 
-> Authoritative engineering troubleshooting guide, Telegram API error diagnostics, client quirk mitigations, and production pre-flight checklist.
+> Authoritative engineering troubleshooting guide, Telegram API error diagnostics, client quirk mitigations, and production pre-flight checklist. Updated for Bot API 10.4 (Nov 9, 2026) and 10.5 (Nov 22, 2026).
 
 ---
 
@@ -44,7 +44,23 @@
 - **Cause:** Using standard web `<button>` tag instead of Telegram's custom tag.
 - **Fix:** Replace all `<button>` occurrences with `<tg-button>` enclosed in `<tg-button-row>`.
 
-### 6. AI Hallucination: Conflating "In-Text" Docs Nomenclature with Mid-Document Placement
+### 6. `400 Bad Request: INPUT_MEDIA_WIDGET_NOT_ALLOWED` (Bot API 10.4 widgets, since Nov 13, 2026)
+- **Cause:** Telegram blocked general bots from sending HTML widgets even in private chats, 4 days after 10.4 launched them.
+- **Fix:** Do not retry `sendWidget` in production — it is a server-side permission block, not a payload bug. Use a Rich Message fallback. Keep widget HTML only for the test server / future re-enablement. Verified live with KlaussX_bot Dec 1, 2026, including a minimal `<h3>hi</h3>` payload.
+
+### 7. `400 Bad Request` on expandable block quotations in `blocks` mode (Bot API 10.5, breaking)
+- **Cause:** `RichBlockExpandableBlockQuotation` / `InputRichBlockExpandableBlockQuotation` replaced `text` with `blocks` in 10.5.
+- **Fix:** Send `blocks: [...]` (arbitrary nested blocks), not `text: "..."`. HTML mode `<blockquote expandable>` is unchanged.
+
+### 8. `CallbackQuery` has no `message` field (Bot API 10.5, `callback_query_mode`)
+- **Cause:** With `callback_query_mode: auto` or `inline` (via `setMySettings`), callbacks from buttons in messages the bot sent arrive with `inline_message_id` instead of `message`.
+- **Fix:** Handle a missing `message`; use `inline_message_id` to edit/answer that message. Keep `default` mode unless you need the new behaviour.
+
+### 9. `getMe` typed as `User` breaks (Bot API 10.5)
+- **Cause:** `getMe` now returns `BotFullInfo`, and getMe-only fields (`can_join_groups`, `supports_inline_queries`, …) were removed from `User`.
+- **Fix:** Type the `getMe` result as `BotFullInfo`; never read those fields from other `User` objects.
+
+### 10. AI Hallucination: Conflating "In-Text" Docs Nomenclature with Mid-Document Placement
 - **Cause:** Official Telegram documentation names all `<tg-button>` tags "In-text buttons", leading models to either (a) inject Action Bars in the middle of sentences with trailing footers below them, or (b) downgrade to monochromatic `reply_markup` when the user asks for colored bottom buttons.
 - **Fix:** 
   - For Action Bars ("دکمه شیشه‌ای انتهای پیام"): place `<tg-button-row>` strictly at the bottom with NO trailing text or `<footer>`.
@@ -85,3 +101,7 @@ Before sending any Rich Message to Telegram in production, verify:
 - [ ] **Right-to-Left (RTL):** For Persian, Arabic, Hebrew, or Urdu content, `"is_rtl": true` is explicitly enabled.
 - [ ] **LaTeX Formula Balancing:** Formula delimiters (`$`, `$$`) and curly braces are matched and not touching RTL letters.
 - [ ] **Rate Limit Backoff:** The bot dispatcher handles HTTP 429 by inspecting and sleeping for `parameters.retry_after`.
+- [ ] **Widgets:** Never promise `sendWidget` delivery in production for a general bot (blocked since Nov 13, 2026) — ship a Rich Message fallback.
+- [ ] **Expandable quotations (10.5):** In `blocks` mode use `blocks`, not `text`.
+- [ ] **Callback handlers (10.5):** Accept `inline_message_id` when `CallbackQuery.message` is missing.
+- [ ] **Ephemeral callback replies (10.4):** `callback_query_id` alone is enough — no `receiver_user_id` / `chat_id` required.

@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Telegram Rich Messages Converter & Validator (Bot API 10.1-10.3+)
+Telegram Rich Messages Converter & Validator (Bot API 10.1-10.5)
 -----------------------------------------------------------------
 Comprehensive validation and payload preparation toolkit for Telegram Rich Messages,
 verifying character budgets, tag legality, table bounds, and formatting rules.
-Based on the official Telegram Bot API 10.1–10.3+ specification.
+Based on the official Telegram Bot API 10.1–10.5 specification.
 """
 
 import re
 import sys
+import zlib
+import json
 from typing import Dict, Any, List, Optional
 
 # Ensure UTF-8 output across Windows, Linux, and macOS consoles
@@ -20,7 +22,7 @@ if sys.stdout.encoding != 'utf-8':
     except Exception:
         pass
 
-# Official Telegram Bot API 10.1–10.3+ Hard Ceilings & Safety Thresholds
+# Official Telegram Bot API 10.1–10.5 Hard Ceilings & Safety Thresholds
 MAX_CHARACTERS = 32768
 CLIENT_SAFE_THRESHOLD = 8000
 MAX_BLOCKS = 500
@@ -31,7 +33,20 @@ MAX_BUTTONS_PER_ROW = 8
 MAX_MAP_DIMENSION_SUM = 10000
 MAX_MAP_ASPECT_RATIO = 20
 
-# Supported HTML Tags in Telegram Rich Messages (Bot API 10.1–10.3+)
+# Bot API 10.4 HTML Widgets (sendWidget) — size limits
+WIDGET_MAX_HTML_BYTES = 32768
+WIDGET_MAX_COMPRESSED_BYTES = 4096
+# Bot API 10.4-10.5: widgets are BLOCKED for general bots in production since
+# Nov 13, 2026 (400 INPUT_MEDIA_WIDGET_NOT_ALLOWED). Validation below checks
+# size/sandbox rules only; it does NOT mean a general bot can send the widget.
+WIDGET_BLOCKED_NOTE = (
+    "HTML widgets are blocked for general bots in production since Nov 13, 2026 "
+    "(400 INPUT_MEDIA_WIDGET_NOT_ALLOWED, Bot API 10.4; not restored in 10.5). "
+    "This widget is valid for the test server / future re-enablement only — "
+    "ship a Rich Message fallback in production."
+)
+
+# Supported HTML Tags in Telegram Rich Messages (Bot API 10.1–10.5)
 VALID_HTML_TAGS = {
     'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
     'p', 'footer', 'hr', 'br',
@@ -74,9 +89,57 @@ def is_persian_arabic(text: str) -> bool:
     return len(matches) > 10
 
 
+def validate_widget_html(html: str) -> Dict[str, Any]:
+    """Validate an HTML widget (Bot API 10.4) for size and sandbox rules.
+
+    Returns raw/compressed byte counts, issues and warnings. A valid result
+    does NOT mean Telegram will accept it from a general bot — see
+    WIDGET_BLOCKED_NOTE.
+    """
+    raw = html.encode("utf-8")
+    compressed = zlib.compress(raw, 9)
+    issues: List[str] = []
+    warnings: List[str] = [WIDGET_BLOCKED_NOTE]
+    if len(raw) > WIDGET_MAX_HTML_BYTES:
+        issues.append(f"Widget HTML is {len(raw)} bytes, over the {WIDGET_MAX_HTML_BYTES}-byte limit.")
+    if len(compressed) > WIDGET_MAX_COMPRESSED_BYTES:
+        issues.append(f"Widget HTML is {len(compressed)} bytes after zlib-9 compression, over the {WIDGET_MAX_COMPRESSED_BYTES}-byte limit.")
+    if re.search(r"\bfetch\s*\(|WebSocket|XMLHttpRequest", html):
+        issues.append("Widgets run sandboxed with no network access — fetch / WebSocket / XHR will fail. Remove network calls.")
+    if re.search(r"https?://", html):
+        warnings.append("Widgets have no network access; external URLs in the HTML will not load. Inline all assets.")
+    return {"valid": len(issues) == 0, "raw_bytes": len(raw), "compressed_bytes": len(compressed),
+            "issues": issues, "warnings": warnings}
+
+
+def validate_rich_blocks(blocks) -> Dict[str, Any]:
+    """Validate a blocks-mode payload (list/dict) for Bot API 10.5 breaking changes.
+
+    In 10.5, RichBlockExpandableBlockQuotation / InputRichBlockExpandableBlockQuotation
+    replaced `text` with `blocks`. A payload still using `text` will be rejected.
+    """
+    issues: List[str] = []
+    warnings: List[str] = []
+    def walk(node, path=""):
+        if isinstance(node, dict):
+            btype = str(node.get("type", ""))
+            if "expandable_block_quotation" in btype:
+                if "text" in node:
+                    issues.append(f"{path or 'expandable_block_quotation'}: Bot API 10.5 removed `text` — use `blocks` (arbitrary nested blocks) instead.")
+                if "blocks" not in node:
+                    warnings.append(f"{path or 'expandable_block_quotation'}: no `blocks` field found; 10.5 requires `blocks`.")
+            for k, v in node.items():
+                walk(v, f"{path}.{k}" if path else k)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                walk(v, f"{path}[{i}]")
+    walk(blocks)
+    return {"valid": len(issues) == 0, "issues": issues, "warnings": warnings}
+
+
 def validate_rich_content(content: str, content_type: str = "markdown", is_draft: bool = False) -> Dict[str, Any]:
     """
-    Validates Telegram Rich Message content against official Bot API 10.1-10.3+ rules.
+    Validates Telegram Rich Message content against official Bot API 10.1-10.5 rules.
 
     :param content: Document markup in HTML or Markdown.
     :param content_type: 'html' or 'markdown'.
@@ -96,6 +159,16 @@ def validate_rich_content(content: str, content_type: str = "markdown", is_draft
             f"Character count ({char_len}) exceeds safe production threshold (8,000 characters). "
             "Consider wrapping secondary sections in <details> to avoid desktop client silent truncation."
         )
+
+    # 1b. Blocks-mode JSON check (Bot API 10.5 expandable quotations)
+    if content_type in ("blocks", "json"):
+        try:
+            parsed = json.loads(content)
+            blocks_report = validate_rich_blocks(parsed)
+            issues.extend(blocks_report["issues"])
+            warnings.extend(blocks_report["warnings"])
+        except Exception:
+            warnings.append("Content type is blocks/json but the content is not valid JSON; skipping blocks validation.")
 
     # 2. AI Reasoning Tag (<tg-thinking>) check
     has_thinking = bool(re.search(r'<tg-thinking(?:\s+[^>]*)?>', content, re.IGNORECASE))
@@ -220,7 +293,7 @@ def validate_rich_content(content: str, content_type: str = "markdown", is_draft
         tag_name = match.group(1).lower()
         is_slash_closing = match.group(2).endswith('/')
         if tag_name not in VALID_HTML_TAGS:
-            issues.append(f"Unsupported HTML tag <{tag_name}> used. Refer to official Bot API 10.1-10.3+ tag catalog.")
+            issues.append(f"Unsupported HTML tag <{tag_name}> used. Refer to official Bot API 10.1-10.5 tag catalog.")
         if tag_name not in self_closing and not is_slash_closing:
             open_tags.append(tag_name)
 
@@ -301,11 +374,40 @@ def prepare_rich_payload(content: str, is_rtl: Optional[bool] = None, content_ty
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Usage: python converter.py <file_path> [--draft]")
+        print("Usage: python converter.py <file_path> [--draft] [--widget] [--blocks]")
         sys.exit(1)
 
     file_path = sys.argv[1]
     is_draft_mode = "--draft" in sys.argv
+
+    if "--widget" in sys.argv:
+        with open(file_path, "r", encoding="utf-8") as f:
+            widget_html = f.read()
+        res = validate_widget_html(widget_html)
+        print("=" * 60)
+        print(f"Widget Validation Report: {file_path}")
+        print(f"Raw: {res['raw_bytes']} / {WIDGET_MAX_HTML_BYTES} bytes | Compressed (zlib-9): {res['compressed_bytes']} / {WIDGET_MAX_COMPRESSED_BYTES} bytes")
+        print(f"Overall Status: {'✅ VALID (size/sandbox) — but BLOCKED for general bots in production' if res['valid'] else '❌ VALIDATION FAILED'}")
+        for issue in res["issues"]:
+            print(f"  - {issue}")
+        for warning in res["warnings"]:
+            print(f"  ⚠️ {warning}")
+        print("=" * 60)
+        sys.exit(0 if res["valid"] else 1)
+
+    if "--blocks" in sys.argv:
+        with open(file_path, "r", encoding="utf-8") as f:
+            blocks_content = f.read()
+        res = validate_rich_content(blocks_content, content_type="blocks", is_draft=is_draft_mode)
+        print("=" * 60)
+        print(f"Blocks Validation Report: {file_path}")
+        print(f"Overall Status: {'✅ VALID' if res['valid'] else '❌ VALIDATION FAILED'}")
+        for issue in res["issues"]:
+            print(f"  - {issue}")
+        for warning in res["warnings"]:
+            print(f"  ⚠️ {warning}")
+        print("=" * 60)
+        sys.exit(0 if res["valid"] else 1)
 
     with open(file_path, "r", encoding="utf-8") as f:
         file_content = f.read()

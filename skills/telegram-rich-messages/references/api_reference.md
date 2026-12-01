@@ -1,13 +1,13 @@
-# Telegram Bot API 10.1–10.3+ Rich Messages — Technical API Reference
+# Telegram Bot API 10.1–10.5 Rich Messages — Technical API Reference
 
-> Authoritative technical specification, method signatures, data structures, and HTML/Markdown tag catalog for Telegram Rich Messages (Bot API 10.1, 10.2, and 10.3+).  
+> Authoritative technical specification, method signatures, data structures, and HTML/Markdown tag catalog for Telegram Rich Messages (Bot API 10.1, 10.2, 10.3, 10.4, and 10.5).  
 > Mirror of official Telegram documentation from https://core.telegram.org/bots/api/rich-messages.md.
 
 ---
 
 ## 1. Architectural Overview: Legacy vs. Rich Messages
 
-| Feature | Legacy Messages (Bot API <10.1) | Rich Messages (Bot API 10.1–10.3+) |
+| Feature | Legacy Messages (Bot API <10.1) | Rich Messages (Bot API 10.1–10.5) |
 | :--- | :--- | :--- |
 | **Max Character Limit** | 4,096 UTF-8 characters | **32,768 UTF-8 characters (8x increase)** |
 | **Data Tables** | Not supported (simulated with mono `code`) | **Native tables with borders (`bordered`), stripes (`striped`), compact density (`compact`), cell merging (`colspan`/`rowspan`), and cell alignment** |
@@ -103,6 +103,12 @@ Updates an existing text or Rich Message into a new Rich Message.
 
 ---
 
+### 4.4. `sendWidget` — Bot API 10.4 (BLOCKED FOR GENERAL BOTS SINCE NOV 13, 2026)
+Sends an HTML widget inside a message. HTML max 32,768 bytes raw / 4,096 bytes after zlib-9, sandboxed, no network. `chat_data` per message, `public_data` shared. Related: `sendSharedWidget`, `answerWidgetQuery`, `editMessageWidgetData`, `editSharedWidgetData`. Production: private chats only, protected content. **Do not use in production for general bots — Telegram returns `400 INPUT_MEDIA_WIDGET_NOT_ALLOWED` since Nov 13, 2026; 10.5 did not restore it.**
+
+### 4.5. `setMySettings` / `getMe` → `BotFullInfo` — Bot API 10.5
+`setMySettings` changes bot settings from code (inline mode, privacy, groups, topics, `callback_query_mode: default | auto | inline`). `getMe` now returns `BotFullInfo`, not `User`; getMe-only fields were removed from `User`. With `callback_query_mode: auto | inline`, a `CallbackQuery` from a `<tg-button>` may carry `inline_message_id` instead of `message`.
+
 ## 5. `InputRichMessage` & `EphemeralMessageParameters`
 
 ```typescript
@@ -119,10 +125,23 @@ interface InputRichMessage {
 }
 
 interface EphemeralMessageParameters {
-  receiver_user_id: number;
+  // Bot API 10.4: receiver_user_id is now OPTIONAL.
+  // A callback-only ephemeral reply needs only callback_query_id,
+  // and chat_id on the send method is optional in that case.
+  receiver_user_id?: number;
   callback_query_id?: string;
   replace_callback_query_message?: boolean;
 }
+
+// Bot API 10.4 — quoting rich messages
+interface ReplyParameters {
+  quote_rich_texts?: RichText[]; // quote part of a RichMessage
+}
+
+// Bot API 10.5 — expandable block quotations (BREAKING)
+// RichBlockExpandableBlockQuotation / InputRichBlockExpandableBlockQuotation:
+//   text: string  // REMOVED in 10.5
+//   blocks: InputRichBlock[]  // use this instead
 ```
 
 ---
@@ -143,7 +162,7 @@ interface EphemeralMessageParameters {
 | `<summary>` | Always-visible header toggle for `<details>` | None |
 | `<ul>`, `<ol>` | Unordered / Ordered lists | `<ol start="N" type="a\|i" reversed>`, `<li value="N">` |
 | `<input type="checkbox">` | Interactive checklist box | `checked` (or `- [x]` / `- [ ]` in Markdown) |
-| `<blockquote>` | Blockquote container | `expandable` (Added in 10.3) |
+| `<blockquote>` | Blockquote container | `expandable` (Added in 10.3; in `blocks` mode since 10.5 use `blocks`, not `text`) |
 | `<aside>` | Magazine-style prominent pull quote | Works with `<cite>` |
 | `<cite>` | Author, photographer, or citation source | None |
 | `<tg-button-row>` | Horizontal flex container for in-text buttons (1-8 buttons) | `align="left\|center\|right"` |

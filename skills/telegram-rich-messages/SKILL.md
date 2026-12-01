@@ -1,20 +1,20 @@
 ---
 name: telegram-rich-messages
-description: Authoritative engine, validator, and formatter for Telegram Rich Messages (Bot API 10.1-10.3+), native canvas mini-documents, articles, native GFM data tables, LaTeX expressions, interactive button grids, collapsible drawers, swipeable carousels, and live AI streaming.
+description: Authoritative engine, validator, and formatter for Telegram Rich Messages (Bot API 10.1-10.5), native canvas mini-documents, articles, native GFM data tables, LaTeX expressions, interactive button grids, collapsible drawers, swipeable carousels, live AI streaming, and HTML widgets (10.4, currently blocked for general bots).
 platforms: [windows, linux, macos]
 metadata:
   openclaw:
     requires:
       plugins: ["telegram"]
   hermes:
-    tags: [telegram, rich-message, formatting, markdown, latex, gfm, articles, native-tables, ai-streaming, bot-api]
+    tags: [telegram, rich-message, formatting, markdown, latex, gfm, articles, native-tables, ai-streaming, bot-api, widgets]
 ---
 
-# Telegram Rich Messages & Articles Engine (Bot API 10.1–10.3+)
+# Telegram Rich Messages & Articles Engine (Bot API 10.1–10.5)
 
-> **Official Telegram Bot API:** 10.1+ (with incremental enhancements in 10.2 and 10.3)  
-> **Skill Purpose:** Authoritative engineering specification, validation rules, formatting patterns, API method signatures, and production toolkits for rendering native canvas mini-documents, articles, data tables, LaTeX formulas, interactive button rows, collapsible drawers, swipeable carousels, and live AI streaming within Telegram chats.  
-> **Compatibility:** Claude Code, OpenClaw (`openclaw skill install telegram-rich-messages`), Hermes Agent, and Cursor.  
+> **Official Telegram Bot API:** 10.1+ (with incremental enhancements in 10.2, 10.3, 10.4 — Nov 9, 2026 — and 10.5 — Nov 22, 2026, current as of Dec 1, 2026)
+> **Skill Purpose:** Authoritative engineering specification, validation rules, formatting patterns, API method signatures, and production toolkits for rendering native canvas mini-documents, articles, data tables, LaTeX formulas, interactive button rows, collapsible drawers, swipeable carousels, and live AI streaming within Telegram chats.
+> **Compatibility:** Claude Code, OpenClaw (`openclaw skill install telegram-rich-messages`), Hermes Agent, and Cursor.
 > **Companion Skill:** For deploying bot backends and webhook handlers directly onto Telegram infrastructure without a VPS, see the companion skill `telegram-serverless`.
 
 ## Quick Navigation & Local References
@@ -26,11 +26,11 @@ metadata:
 
 ## 1. Principles & Architecture
 
-Telegram Rich Messages (introduced in Bot API 10.1 and enhanced across 10.2 & 10.3) revolutionize bot communications by transforming legacy single-thread 4,096-character plain text into an interactive, **native block-based mini-document canvas**.
+Telegram Rich Messages (introduced in Bot API 10.1 and enhanced across 10.2, 10.3, 10.4 & 10.5) revolutionize bot communications by transforming legacy single-thread 4,096-character plain text into an interactive, **native block-based mini-document canvas**.
 
 ### Legacy Messages vs. Rich Messages
 
-| Capability | Standard Message (Legacy) | Rich Message (Bot API 10.1–10.3+) |
+| Capability | Standard Message (Legacy) | Rich Message (Bot API 10.1–10.5) |
 | :--- | :--- | :--- |
 | **Max Character Limit** | 4,096 UTF-8 characters | **32,768 UTF-8 characters (8x increase)** |
 | **Data Tables** | Not supported (simulated with mono `code`) | **Native tables with borders (`bordered`), stripes (`striped`), compact density (`compact`), cell merging (`colspan`/`rowspan`), and cell alignment** |
@@ -68,6 +68,12 @@ Deviation from these rules produces API validation errors (HTTP 400), rejected p
    Markdown formatting does NOT parse inside HTML block tags, with exactly **three exceptions**: `<details>`, `<tg-collage>`, and `<tg-slideshow>`. In other HTML blocks, use valid HTML tags.
 10. **Right-to-Left (RTL) Rule:**  
     Whenever generating content in Persian, Arabic, Hebrew, or Urdu, **ALWAYS** set `"is_rtl": true` in `InputRichMessage`.
+11. **Expandable Block Quotations in 10.5 (BREAKING):**  
+    In `blocks` mode, `RichBlockExpandableBlockQuotation` / `InputRichBlockExpandableBlockQuotation` no longer take `text` — they take `blocks` (arbitrary nested blocks). Old payloads using `text` will be rejected. In HTML mode, `<blockquote expandable>` is unchanged.
+12. **HTML Widgets in 10.4 — CURRENTLY BLOCKED FOR GENERAL BOTS:**  
+    `sendWidget` exists since Bot API 10.4 (Nov 9, 2026), but since Nov 13, 2026 Telegram blocks general bots from sending widgets even in private chats (`400 INPUT_MEDIA_WIDGET_NOT_ALLOWED`, confirmed by Bot API contributor levlam). Do NOT promise widget delivery in production. Build widget HTML for the test server / future re-enablement only, and always offer a Rich Message fallback. See §3.4.
+13. **Ephemeral Callback-Only Replies in 10.4:**  
+    `sendRichMessage` (and other send methods) can now reply ephemerally with only `callback_query_id` in `ephemeral_message_parameters`, without `receiver_user_id` and without `chat_id`. Handle `CallbackQuery` accordingly — see §3.5 for `callback_query_mode`.
 
 ---
 
@@ -144,6 +150,36 @@ Transforms a legacy text message or an existing Rich Message into an updated Ric
 }
 ```
 
+### 3.4. HTML Widgets — Bot API 10.4 (Nov 9, 2026) — BLOCKED FOR GENERAL BOTS SINCE NOV 13, 2026
+
+A widget is a small interactive HTML document sent *inside* a message, not a separate Mini App. One self-contained HTML document, max **32,768 bytes raw, 4,096 bytes after zlib level-9 compression**, run in a sandbox on the user's device with **no network access** (`fetch` / `WebSocket` fail). State is bot-controlled only: `chat_data` (per message) and `public_data` (shared wherever the widget is shown).
+
+New methods: `sendWidget`, `sendSharedWidget`, `answerWidgetQuery`, `editMessageWidgetData`, `editSharedWidgetData`. New updates: `widget_query`, `shared_widget_query` (types: `WidgetQueryTypeData`, `WidgetQueryTypeSignData`, `WidgetQueryTypeSentTransaction`, `WidgetQueryWallet` — TON wallet signing / transactions). New classes: `Widget`, `InputWidgetMessageContent`, `InputSharedWidgetMessageContent`. Widget messages can't be copied (`copyMessage` / `copyMessages`), and `can_send_other_messages` now also covers widgets.
+
+```json
+{
+  "chat_id": 123456789,
+  "html": "<h3>Order #1042</h3><p>2 × Margherita, 1 × Lemonade</p><p><strong>Total: $23.50</strong></p>",
+  "caption": "Order #1042: $23.50"
+}
+```
+
+**⚠️ Production status (verified Dec 1, 2026):** In the official 10.4 changelog widgets were production-only in private chats with protected content. On Nov 13, 2026 Telegram blocked general bots from sending them even in private chats — `400 Bad Request: INPUT_MEDIA_WIDGET_NOT_ALLOWED` (confirmed by Bot API contributor levlam: "currently, general bots aren't allowed to use widgets even in private chats"). Bot API 10.5 (Nov 22) did **not** restore them, and no restoration date has been announced. Old widgets already delivered still render; only *new* sends are blocked. Verified live with KlaussX_bot on Dec 1, 2026, including a minimal `<h3>hi</h3>` payload. Build widget HTML now for test-server use and future re-enablement only; always ship a Rich Message fallback first. See `scripts/converter.py --widget` for size validation.
+
+### 3.5. Bot API 10.5 — `setMySettings`, `BotFullInfo`, and Callback-Query Mode (Nov 22, 2026)
+
+- **`setMySettings`:** Change bot settings from code instead of @BotFather — inline mode (`supports_inline_queries`, `inline_query_placeholder`, `needs_inline_query_location`, `inline_feedback_share_denominator`), privacy / groups (`can_join_groups`, `can_read_all_group_messages`), business / guest / join-request queries, bot-to-bot communication, and private-chat topics (`has_topics_enabled`, `allows_users_to_create_topics`, `has_topic_sidebar`). All parameters optional; returns `True`.
+- **`BotFullInfo` (BREAKING):** `getMe` now returns `BotFullInfo`, not `User`. The getMe-only fields (`can_join_groups`, `can_read_all_group_messages`, `supports_inline_queries`, …) were removed from `User`. New fields: `active_usernames`, `inline_query_placeholder`, `needs_inline_query_location`, `has_topic_sidebar`. Code that types `getMe` as `User` or reads those fields from other `User` objects will break.
+- **`callback_query_mode` (`default` | `auto` | `inline`):** With `auto` / `inline`, callback queries from `<tg-button>` buttons in messages the bot sent may arrive with `inline_message_id` instead of `message` in `CallbackQuery`. Handlers must accept a missing `message`.
+- **Bot invite links:** Owners can invite up to 10 users at once via `https://t.me/botinvite/<bot_username>`; `WriteAccessAllowed` gained `inviter`.
+
+### 3.6. Other 10.4 Additions Relevant to Rich Messages
+
+- **Quote rich messages:** `TextQuote.rich_texts` and `ReplyParameters.quote_rich_texts` — quote a part of a Rich Message.
+- **Ephemeral callback-only replies:** See Hard Rule 13 — `ephemeral_message_parameters: {"callback_query_id": "<id>"}` alone, no `chat_id` / `receiver_user_id` needed (except channel direct-message chats).
+- **New entity types:** `RichTextTonAddress` / `MessageEntity` type `ton_address` (TON blockchain address) and `ton_wallet_card` on `ChatFullInfo`, plus `MessageEntity` type `bank_card_number`. These are auto-detected entities — do not wrap them in extra markup; keep them as plain text so detection works, or set `skip_entity_detection: true` to suppress it.
+- **Other 10.4:** `getChatShareThemeBackdrops` / `ChatShareTheme`, `getUniqueGift`, `deleteBusinessAccountGift`, `verifyUser` / `verifyChat` gained `custom_description_parse_mode` / `custom_description_entities`, `PaidMessagesWaived` service message, secondary bot usernames ending in `agent` / `ai` / `app` / `game` / `gay` for Premium owners, and topic links in private chats (`https://t.me/<bot_username>/<message_thread_id>`).
+
 ---
 
 ## 4. `InputRichMessage` Data Model
@@ -191,7 +227,7 @@ Telegram Rich Messages support a focused subset of semantic HTML tags optimized 
 | `<ol>` | Ordered numbered list | `start="N"`, `type="a\|i"`, `reversed` |
 | `<li>` | List item | `value="N"` |
 | `<input type="checkbox">` | Interactive checklist box | `checked` (or `- [x]` / `- [ ]` in Markdown) |
-| `<blockquote>` | Blockquote container | `expandable` (for collapsed toggle) |
+| `<blockquote>` | Blockquote container | `expandable` (for collapsed toggle; in `blocks` mode since 10.5 use `blocks`, not `text`, inside `RichBlockExpandableBlockQuotation`) |
 | `<aside>` | Magazine-style prominent pull quote | Works with `<cite>` |
 | `<cite>` | Author, photographer, or citation source | None |
 | `<tg-button-row>` | Horizontal flex container for in-text buttons | `align="left\|center\|right"` |
@@ -616,7 +652,7 @@ Telegram Rich Messages generate standard `InputRichMessage` payloads that are in
 ## 13. Local References & Deep Documentation
 
 For in-depth protocol details, client troubleshooting, API catalogs, and decision guides:
-- **[Official Telegram Documentation](references/official/README.md):** Complete local mirror of Telegram Bot API 10.1–10.3+ official documentation, types, methods, and changelogs.
+- **[Official Telegram Documentation](references/official/README.md):** Complete local mirror of Telegram Bot API 10.1–10.5 official documentation, types, methods, and changelogs.
 - **[Decision Matrix & Agent UX](references/decision_matrix.md):** The Friction Hierarchy (Levels 0–4), Mobile Tap-to-Copy, Button ergonomics, Plain text vs Rich Message decision rule.
 - **[Technical API Reference](references/api_reference.md):** Exhaustive specification of all 26+ HTML tags, TypeScript interfaces, and method signatures.
 - **[Troubleshooting & Client Quirks](references/troubleshooting.md):** Solutions for silent truncation, Rate Limit (429) backoffs, and client fallback behavior.

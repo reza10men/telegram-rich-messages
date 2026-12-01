@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Telegram Rich Messages Production Publisher (Bot API 10.1-10.3+)
+Telegram Rich Messages Production Publisher (Bot API 10.1-10.5)
 -----------------------------------------------------------------
 Zero-dependency publishing module for Telegram Rich Messages, supporting persistent
 delivery (sendRichMessage), live AI streaming drafts (sendRichMessageDraft),
 and message editing (editMessageText).
-Based on the official Telegram Bot API 10.1–10.3+ specification.
+Based on the official Telegram Bot API 10.1–10.5 specification.
 """
 
 import os
@@ -270,9 +270,39 @@ def send_telegram_reaction(
         return {"ok": False, "error": str(e)}
 
 
+def send_telegram_widget(
+    bot_token: str,
+    chat_id: Union[int, str],
+    html: str,
+    caption: Optional[str] = None,
+    base_url: str = "https://api.telegram.org",
+) -> Dict[str, Any]:
+    """Send an HTML widget via sendWidget (Bot API 10.4).
+
+    NOTE: blocked for general bots in production since Nov 13, 2026
+    (400 INPUT_MEDIA_WIDGET_NOT_ALLOWED; not restored in 10.5).
+    This validates size first and returns Telegram's error unchanged —
+    do not retry it in production. Use only on the test server.
+    """
+    from converter import validate_widget_html
+    report = validate_widget_html(html)
+    if not report["valid"]:
+        return {"ok": False, "error": "Widget validation failed: " + "; ".join(report["issues"])}
+    print(f"⚠️ Widget send attempted — general bots are blocked in production since Nov 13, 2026 (10.5 did not restore it). Raw {report['raw_bytes']} bytes, compressed {report['compressed_bytes']} bytes.")
+    url = f"{base_url.rstrip('/')}/bot{bot_token}/sendWidget"
+    payload: Dict[str, Any] = {"chat_id": chat_id, "html": html}
+    if caption:
+        payload["caption"] = caption
+    try:
+        _status, data = _http_post_json(url, payload, timeout=25)
+        return data
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
 def main():
     parser = argparse.ArgumentParser(
-        description="Telegram Rich Messages Publisher — Send, stream, and edit rich articles and messages in Telegram (Bot API 10.1-10.3+)"
+        description="Telegram Rich Messages Publisher — Send, stream, and edit rich articles and messages in Telegram (Bot API 10.1-10.5)"
     )
     parser.add_argument("-t", "--token", help="Telegram Bot Token (or TELEGRAM_BOT_TOKEN env var)")
     parser.add_argument("-c", "--chat-id", help="Destination chat ID or channel @username (or TELEGRAM_CHAT_ID env var)")
@@ -298,6 +328,7 @@ def main():
     parser.add_argument("--ephemeral-callback-id", help="Callback query ID for ephemeral response")
     parser.add_argument("--replace-callback", action="store_true", help="Replace original message with ephemeral view")
     parser.add_argument("--skip-entity-detection", action="store_true", help="Skip automatic URL/mention detection")
+    parser.add_argument("--widget-file", help="Send an HTML widget file via sendWidget (Bot API 10.4; blocked for general bots in production since Nov 13, 2026)")
     parser.add_argument("--base-url", default=os.getenv("TELEGRAM_API_BASE", "https://api.telegram.org"), help="Bot API server base URL")
     parser.add_argument("--no-validate", action="store_true", help="Disable pre-flight validation")
 
@@ -335,6 +366,21 @@ def main():
             print(f"❌ Failed to send reaction: {res.get('description') or res.get('error')}")
             sys.exit(1)
 
+    # Widget send (Bot API 10.4) — separate path, no rich-message content needed
+    if args.widget_file:
+        if not os.path.exists(args.widget_file):
+            print(f"❌ Error: File '{args.widget_file}' not found.")
+            sys.exit(1)
+        with open(args.widget_file, "r", encoding="utf-8") as f:
+            widget_html = f.read()
+        print("🧩 Sending widget via sendWidget...")
+        res = send_telegram_widget(bot_token=token, chat_id=chat_id, html=widget_html, base_url=args.base_url)
+        if res.get("ok"):
+            print("✅ Widget sent!")
+            sys.exit(0)
+        print(f"❌ Widget send failed: {res.get('description') or res.get('error')}")
+        sys.exit(1)
+
     content = ""
     content_type = "markdown"
 
@@ -361,12 +407,13 @@ def main():
     elif args.ltr:
         is_rtl = False
 
-    # Ephemeral parameters payload
+    # Ephemeral parameters payload (Bot API 10.4: callback-only reply needs
+    # neither receiver_user_id nor chat_id)
     ephemeral_params = None
-    if args.ephemeral_user_id:
-        ephemeral_params = {
-            "receiver_user_id": args.ephemeral_user_id
-        }
+    if args.ephemeral_user_id or args.ephemeral_callback_id:
+        ephemeral_params = {}
+        if args.ephemeral_user_id:
+            ephemeral_params["receiver_user_id"] = args.ephemeral_user_id
         if args.ephemeral_callback_id:
             ephemeral_params["callback_query_id"] = args.ephemeral_callback_id
         if args.replace_callback:
