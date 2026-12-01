@@ -52,16 +52,16 @@ Deviation from these rules produces API validation errors (HTTP 400), rejected p
    The `rich_message` object MUST contain **exactly one** of `html`, `markdown`, or `blocks`. Combining two or more triggers an immediate HTTP 400 Bad Request.
 2. **`<tg-thinking>` Restriction:**  
    The `<tg-thinking>` tag/block is permitted **only** in ephemeral draft streaming via `sendRichMessageDraft`. It is **strictly forbidden** in permanent messages (`sendRichMessage`) and will be rejected by the Telegram API.
-3. **Safe Character Threshold (<8,000 Chars):**  
-   While Telegram's hard limit is 32,768 UTF-8 characters, desktop and legacy clients suffer from silent truncation when messages contain large tables exceeding ~8,000 characters. For long articles, wrap supplementary sections inside `<details><summary>...</summary>...</details>`.
+3. **Safe Character Threshold (<8,000 Chars — UNOFFICIAL HEURISTIC):**  
+   While Telegram's hard limit is 32,768 UTF-8 characters, desktop and legacy clients suffer from silent truncation when messages contain large tables exceeding ~8,000 characters. For long articles, wrap supplementary sections inside `<details><summary>...</summary>...</details>`. **Note:** the 8,000 figure is this skill's own heuristic, not an official Telegram limit — the other numbers in this section (32,768 / 500 / 16 / 50 / 20) are official.
 4. **Button Tags & Grids:**  
-   NEVER use standard HTML `<button>`. ALWAYS use `<tg-button>` enclosed in `<tg-button-row align="left|center|right">`. Maximum **8 buttons per row**, maximum **10 rows per message**.
+   NEVER use standard HTML `<button>`. ALWAYS use `<tg-button>` enclosed in `<tg-button-row align="left|center|right">`. Maximum **8 buttons per row** (official), maximum **10 rows per message (skill guideline — UNVERIFIED in official docs; no 10-row limit was found in the official Bot API 10.1–10.5 changelog or rich-message docs, so treat it as a conservative design cap, not a contractual limit)**.
 5. **Button Style Constraints:**  
    `style="link"` (borderless text hyperlink) is valid **strictly and only** for `type="callback_data"`. It is forbidden on `url` or `web_app` buttons.
 6. **Web App Button Scope:**  
    `type="web_app"` buttons inside Rich Messages function **only in 1-on-1 private chats** between user and bot. They are disabled in channels, groups, and business accounts.
-7. **Ephemeral Draft Expiration (30s Lifetime):**  
-   Drafts sent via `sendRichMessageDraft` are ephemeral and expire in 30 seconds. Upon streaming completion, always call `sendRichMessage` to persist the final message.
+7. **Ephemeral Draft Expiration (~30s Lifetime):**  
+   Drafts sent via `sendRichMessageDraft` are ephemeral and expire in ~30 seconds, and are cleared when the permanent message is sent with `sendRichMessage`. Upon streaming completion, always call `sendRichMessage` to persist the final message.
 8. **HTML Table Attributes:**  
    Use standard HTML boolean attributes: `<table bordered striped compact>` (NOT JSON attributes like `is_compact="true"`). Maximum **20 columns** per table.
 9. **Markdown Inside HTML Block Tags:**  
@@ -80,7 +80,7 @@ Deviation from these rules produces API validation errors (HTTP 400), rejected p
 ## 3. Telegram API Methods
 
 ### 3.1. `sendRichMessage` (Final / Persistent Message)
-Publishes a permanent Rich Message to a chat, group, or channel.
+Publishes a permanent Rich Message to a chat, group, or channel. On success the sent `Message` is returned. If the message contains a block with a media element, the bot must have the right to send that media to the chat.
 
 ```json
 {
@@ -95,21 +95,22 @@ Publishes a permanent Rich Message to a chat, group, or channel.
 ```
 
 **Key Parameters:**
-- `chat_id` (Integer | String, Required): Target chat ID or `@channel_username`.
+- `chat_id` (Integer | String, Required *unless* the message is sent as an ephemeral reply to a callback query — see Hard Rule 13): Target chat ID or `@channel_username`.
 - `rich_message` (`InputRichMessage`, Required): The Rich Message payload.
-- `business_connection_id` (String, Optional): Business connection identifier.
-- `message_thread_id` (Integer, Optional): Topic ID in supergroups.
-- `direct_messages_topic_id` (Integer, Optional): DM topic identifier.
-- `ephemeral_message_parameters` (`EphemeralMessageParameters`, Optional): Private ephemeral view for `receiver_user_id`, or overlay replacement via `replace_callback_query_message: true`.
+- `business_connection_id` (String, Optional): Business connection identifier. A bot can send rich messages on behalf of a business account only if the corresponding user can send rich messages.
+- `message_thread_id` (Integer, Optional): Topic ID — only for forum supergroups and private chats of bots with forum topic mode enabled.
+- `direct_messages_topic_id` (Integer, Optional): DM topic identifier. **Required if the message is sent to a direct messages chat.**
+- `ephemeral_message_parameters` (`EphemeralMessageParameters`, Optional): Private ephemeral view. Must contain `receiver_user_id` **or** `callback_query_id` (see §3.7). `replace_callback_query_message: true` shows the ephemeral message in place of the original message — but it must be `false` for callback queries from ephemeral messages.
+- `reply_parameters` (`ReplyParameters`, Optional): Description of the message to reply to — see §3.8 for `quote_rich_texts` semantics (max 32 quoted texts, total ≤1,024 chars).
+- `reply_markup` (`InlineKeyboardMarkup` | `ReplyKeyboardMarkup` | `ReplyKeyboardRemove` | `ForceReply`, Optional): Additional interface options. This is a legal `sendRichMessage` parameter — the guidance in §6 never to fall back to legacy `reply_markup` is a *design* preference for styled `<tg-button>`s, not a claim that `reply_markup` is unavailable.
 - `message_effect_id` (String, Optional): Visual animated message effect ID (private chats only).
+- `suggested_post_parameters` (`SuggestedPostParameters`, Optional): Parameters of a suggested post; direct-messages chats only. **If the message is sent as a reply to another suggested post, that suggested post is automatically declined.**
 - `disable_notification` (Boolean, Optional): Sends silently without alert sound.
 - `protect_content` (Boolean, Optional): Prevents forwarding, saving, and screenshots.
-- `allow_paid_broadcast` (Boolean, Optional): Bypasses broadcast limits using Telegram Stars (0.1 Stars/msg).
-
----
+- `allow_paid_broadcast` (Boolean, Optional): Allows up to **1,000 messages per second**, ignoring broadcast limits, for 0.1 Telegram Stars per message. Only successfully delivered messages are charged; Stars are withdrawn from the bot's balance. Must be enabled in @BotFather (requires a 100,000-Star balance and 100,000 MAU).
 
 ### 3.2. `sendRichMessageDraft` (Live AI Streaming Preview)
-Streams dynamic output with real-time animated updates and 30-second ephemeral lifetime.
+Streams dynamic output with real-time animated updates and an ephemeral lifetime of ~30 seconds. Returns `True` on success — not a `Message`.
 
 ```json
 {
@@ -126,18 +127,19 @@ Streams dynamic output with real-time animated updates and 30-second ephemeral l
 
 **Key Parameters:**
 - `chat_id` (Integer, Required): Target user's private chat ID.
-- `draft_id` (Integer, Required): Non-zero unique numeric draft ID (same ID provides smooth animation across incremental chunk updates).
-- `rich_message` (`InputRichMessage`, Required): Partial draft payload (may include `<tg-thinking>`).
+- `draft_id` (Integer, Required): Non-zero unique numeric draft ID. Consecutive updates with the **same** `draft_id` are animated (smooth streaming); a different ID replaces the draft without animation.
+- `rich_message` (`InputRichMessage`, Required): Partial draft payload (may include `<tg-thinking>`). Direct upload of new files and explicit upload of files by URL **is not supported** — reference existing Telegram file IDs only.
+- `message_thread_id` (Integer, Optional): Topic ID in private chats with forum mode.
 - `can_stop` (Boolean, Optional): Displays a native Stop Generation button.
-- `keep_on_stop` (Boolean, Optional): Preserves the draft on screen if user clicks Stop.
+- `keep_on_stop` (Boolean, Optional): Keeps the draft on screen if the user clicks Stop — **but only briefly**: the draft still disappears after a short time or if the bot sends a message. To fully preserve the partial draft, send it as a new message with `sendRichMessage`.
+
+**Lifecycle:** Drafts expire in ~30 seconds and are cleared when the permanent message is sent with `sendRichMessage`. Sending an empty draft, or a draft containing only `<tg-thinking>…</tg-thinking>` (or `InputRichBlockThinking`), renders an animated "thinking" placeholder.
 
 **Webhook Event on Stop Generation:**  
-When the user clicks the native Stop button, Telegram delivers an update containing `stopped_message_generation` with `chat`, `draft_id`, and `message_thread_id`.
-
----
+When the user clicks the native Stop button, Telegram delivers an update containing `stopped_message_generation` with `chat`, `draft_id`, and `message_thread_id`. On receiving it, cancel the generation loop — the draft will not keep itself alive.
 
 ### 3.3. `editMessageText` (Rich Message Update)
-Transforms a legacy text message or an existing Rich Message into an updated Rich Message:
+Transforms a legacy text message or an existing Rich Message into an updated Rich Message. Returns the edited `Message`, or `True` if an inline message was edited.
 
 ```json
 {
@@ -149,6 +151,57 @@ Transforms a legacy text message or an existing Rich Message into an updated Ric
   }
 }
 ```
+
+| Parameter | Type | Required | Description |
+| :--- | :--- | :---: | :--- |
+| `business_connection_id` | String | No | Business connection identifier |
+| `chat_id` | Integer \| String | Conditionally | Required if `inline_message_id` is not specified |
+| `message_id` | Integer | Conditionally | Required if `inline_message_id` is not specified |
+| `inline_message_id` | String | Conditionally | Identifier of the inline message; required if `chat_id` + `message_id` are not specified |
+| `text` | String | Conditionally | 1–4,096 characters after entity parsing; required if `rich_message` is not specified |
+| `parse_mode` | String | No | `HTML`, `Markdown`, or `MarkdownV2` (only with `text`) |
+| `entities` | Array of `MessageEntity` | No | Entities for `text` |
+| `link_preview_options` | `LinkPreviewOptions` | No | Link preview options for `text` |
+| `rich_message` | `InputRichMessage` | Conditionally | Required if `text` is not specified |
+| `reply_markup` | `InlineKeyboardMarkup` | No | Inline keyboard only |
+
+**Rules:**
+- `text` and `rich_message` are either/or — exactly one must be provided.
+- **48-hour business-edit window:** business messages not sent by the bot and without an inline keyboard can only be edited within 48 hours.
+- **Upload ban is inline-only:** direct upload of new files / upload by URL is not supported **when an inline message is edited**. Ordinary (chat) edits are not subject to that ban as a blanket rule.
+- Editing a message to identical content fails with `message is not modified` — make edits idempotent-aware (see Troubleshooting §2).
+
+### 3.7. Ephemeral Edit / Delete Methods (Bot API 10.2–10.3)
+
+Ephemeral messages are **not** addressed by `message_id` — their `message_id` is `0`. They are addressed by the triple (`chat_id`, `receiver_user_id`, `ephemeral_message_id`).
+
+| Method | Key parameters | Returns | Notes |
+| :--- | :--- | :---: | :--- |
+| `editEphemeralMessageText` | `chat_id`, `receiver_user_id`, `ephemeral_message_id` (all required); `text` 1–4,096 **or** `rich_message`; `parse_mode`, `entities`, `link_preview_options`, `reply_markup` | `True` | Delivery of the edit is not guaranteed, especially if the user is offline. `rich_message` support added in 10.3. |
+| `editEphemeralMessageMedia` | Same triple; new media | `True` | New-file upload supported since 10.3. |
+| `editEphemeralMessageCaption` | Same triple; caption | `True` | `show_caption_above_media` added in 10.3. |
+| `editEphemeralMessageReplyMarkup` | Same triple; `reply_markup` | `True` | — |
+| `deleteEphemeralMessage` | Same triple | `True` | — |
+
+### 3.8. `ReplyParameters` and Quoting Rich Messages (Bot API 10.4)
+
+```typescript
+interface ReplyParameters {
+  message_id?: number;              // required unless ephemeral_message_id is given
+  chat_id?: number | string;        // reply in a different chat; not supported for business-account, channel-DM or ephemeral messages
+  ephemeral_message_id?: number;    // reply to an ephemeral message: the reply must itself be ephemeral, within 15 s
+  allow_sending_without_reply?: boolean;
+  quote?: string;                   // 0–1,024 chars; must be an exact substring of the quoted message, including bold/italic/underline/strikethrough/spoiler/custom-emoji/date_time entities, or the send fails
+  quote_parse_mode?: string;
+  quote_entities?: MessageEntity[];
+  quote_position?: number;
+  quote_rich_texts?: RichText[];    // one element per quoted text of a RichMessage, in order of appearance
+  checklist_task_id?: number;
+  poll_option_id?: number;
+}
+```
+
+`quote_rich_texts` semantics: one `RichText` element **for each quoted text** of the message, in order of appearance. A "quoted text" is: paragraph / heading / preformatted / footer / math text; block- or pull-quote text **and credit**; details summary; table caption **and each cell**; media / collage / slideshow / map caption **and credit**. At most **32 quoted texts**, total length **≤1,024 characters**. The read-side counterpart is `TextQuote.rich_texts`.
 
 ### 3.4. HTML Widgets — Bot API 10.4 (Nov 9, 2026) — BLOCKED FOR GENERAL BOTS SINCE NOV 13, 2026
 
@@ -164,20 +217,77 @@ New methods: `sendWidget`, `sendSharedWidget`, `answerWidgetQuery`, `editMessage
 }
 ```
 
-**⚠️ Production status (verified Dec 1, 2026):** In the official 10.4 changelog widgets were production-only in private chats with protected content. On Nov 13, 2026 Telegram blocked general bots from sending them even in private chats — `400 Bad Request: INPUT_MEDIA_WIDGET_NOT_ALLOWED` (confirmed by Bot API contributor levlam: "currently, general bots aren't allowed to use widgets even in private chats"). Bot API 10.5 (Nov 22) did **not** restore them, and no restoration date has been announced. Old widgets already delivered still render; only *new* sends are blocked. Verified live with KlaussX_bot on Dec 1, 2026, including a minimal `<h3>hi</h3>` payload. Build widget HTML now for test-server use and future re-enablement only; always ship a Rich Message fallback first. See `scripts/converter.py --widget` for size validation.
+**⚠️ Production status (verified Dec 1, 2026):** In the official 10.4 changelog widgets were production-only in private chats with protected content. On Nov 13, 2026 Telegram blocked general bots from sending them even in private chats — `400 Bad Request: INPUT_MEDIA_WIDGET_NOT_ALLOWED` (confirmed by Bot API contributor levlam: "currently, general bots aren't allowed to use widgets even in private chats"). Bot API 10.5 (Nov 22) did **not** restore them, and no restoration date has been announced. Old widgets already delivered still render; only *new* sends are blocked. Verified live with KlaussX_bot on Dec 1, 2026, including a minimal `<h3>hi</h3>` payload. Build widget HTML now for test-server use and future re-enablement only; always ship a Rich Message fallback first. See `scripts/converter.py --widget` for size validation. Clients that do not support widgets show the message as unsupported media with its caption — so write the caption as a usable fallback.
+
+#### `sendWidget` — full parameter table
+
+Returns the sent `Message`.
+
+| Parameter | Type | Required | Description |
+| :--- | :--- | :---: | :--- |
+| `chat_id` | Integer \| String | Yes | Target chat (private chats in production) |
+| `message_thread_id` | Integer | No | Topic ID |
+| `html` | String | Yes | 1–32,768 bytes raw, ≤4,096 bytes after zlib level-9 compression |
+| `width` | Integer | No | Widget width; omitted = full message-bubble width |
+| `height` | Integer | No | 50–600; omitted = fit content |
+| `public_data` | String | No | Shared state, 0–1,024 bytes |
+| `chat_data` | String | No | Per-message state, 0–1,024 bytes |
+| `caption` | String | No | 0–1,024 characters |
+| `parse_mode` | String | No | `HTML`, `Markdown`, or `MarkdownV2` (for `caption`) |
+| `caption_entities` | Array | No | Entities for `caption` |
+| `show_caption_above_media` | Boolean | No | Show caption above the widget |
+| `allow_queries` | Boolean | No | Allow the widget to send queries to the bot |
+| `is_shared` | Boolean | No | Send as a shared widget |
+| `disable_notification` | Boolean | No | Silent send |
+| `protect_content` | Boolean | No | Protect from forwarding/saving (widgets are protected by default in production) |
+| `allow_paid_broadcast` | Boolean | No | Paid broadcast (see §3.1) |
+| `message_effect_id` | String | No | Message effect ID (private chats only) |
+| `reply_parameters` | `ReplyParameters` | No | Reply description (see §3.8) |
+| `reply_markup` | InlineKeyboardMarkup | No | Inline keyboard |
+
+#### Other widget methods
+
+| Method | Key parameters | Rules |
+| :--- | :--- | :--- |
+| `sendSharedWidget` | `chat_id`, `widget_id` (+ caption / flags as in `sendWidget`) | Sends again a shared widget created by the bot |
+| `answerWidgetQuery` | `widget_query_id` (required), `data` | Must be answered **within 15 seconds**. The answer goes only to the asking widget and **does not change widget state**. |
+| `editMessageWidgetData` | `chat_id` + `message_id` **or** `inline_message_id`; new `chat_data` / `public_data` | Changes data of a widget in one message |
+| `editSharedWidgetData` | `widget_id`, new `public_data` | Changes public data for **all** messages with the shared widget at once, **at most once per second** |
+
+#### Widget state, queries and limits
+
+- **State semantics:** `chat_data` is per-message state and is never carried by a forward. `public_data` is shared state: a forwarded widget gets a frozen copy of it, while a *shared* widget shares one live state. The HTML code itself is fixed at send time — **no method replaces it**; for a new layout, send a new widget (only the caption is editable).
+- **Queries:** a widget request is 1–64 bytes; each user can send at most **5 queries per 5 seconds** from all widgets combined.
+- **Shared-state refresh:** 30 s by default, 5–3,600 s via `cache_time`; an on-screen widget only receives new shared state after calling `TelegramWidget.watchPublicData()`.
+- **Widget errors:** `INPUT_MEDIA_WIDGET_TOO_LARGE` (html >32,768 raw or >4,096 compressed), `INPUT_MEDIA_WIDGET_DATA_TOO_LARGE` (`chat_data`/`public_data` >1,024 bytes), `INPUT_MEDIA_WIDGET_HTML_INVALID` (invalid UTF-8 or NUL byte), `INPUT_MEDIA_WIDGET_NOT_ALLOWED` (general bots blocked since Nov 13, 2026).
+- `Widget` object fields: `id` (shared widget only), `width`, `height`, `html`, `public_data`, `chat_data`. `InputWidgetMessageContent` / `InputSharedWidgetMessageContent` are for inline queries — test server only in production.
 
 ### 3.5. Bot API 10.5 — `setMySettings`, `BotFullInfo`, and Callback-Query Mode (Nov 22, 2026)
 
-- **`setMySettings`:** Change bot settings from code instead of @BotFather — inline mode (`supports_inline_queries`, `inline_query_placeholder`, `needs_inline_query_location`, `inline_feedback_share_denominator`), privacy / groups (`can_join_groups`, `can_read_all_group_messages`), business / guest / join-request queries, bot-to-bot communication, and private-chat topics (`has_topics_enabled`, `allows_users_to_create_topics`, `has_topic_sidebar`). All parameters optional; returns `True`.
-- **`BotFullInfo` (BREAKING):** `getMe` now returns `BotFullInfo`, not `User`. The getMe-only fields (`can_join_groups`, `can_read_all_group_messages`, `supports_inline_queries`, …) were removed from `User`. New fields: `active_usernames`, `inline_query_placeholder`, `needs_inline_query_location`, `has_topic_sidebar`. Code that types `getMe` as `User` or reads those fields from other `User` objects will break.
-- **`callback_query_mode` (`default` | `auto` | `inline`):** With `auto` / `inline`, callback queries from `<tg-button>` buttons in messages the bot sent may arrive with `inline_message_id` instead of `message` in `CallbackQuery`. Handlers must accept a missing `message`.
+- **`setMySettings`:** Change bot settings from code instead of @BotFather. All 14 parameters are optional; returns `True`. The full list:
+  - Inline mode: `supports_inline_queries`, `inline_query_placeholder`, `needs_inline_query_location`, `inline_feedback_share_denominator`
+  - Groups and privacy: `can_join_groups`, `can_read_all_group_messages`
+  - Features: `can_connect_to_business`, `can_manage_bots`, `supports_guest_queries`, `supports_join_request_queries`, `can_communicate_with_bots` (bot-to-bot communication)
+  - Topics in private chats: `has_topics_enabled`, `allows_users_to_create_topics`, `has_topic_sidebar`
+  - Callback queries: `callback_query_mode`
+- **Validation / side-effects:**
+  - `inline_feedback_share_denominator` must be 1, 10, 100, 1000, or 0 (0 turns feedback off).
+  - `callback_query_mode` must be `"default"`, `"auto"`, or `"inline"` (anything else is a 400).
+  - `has_topic_sidebar` only takes effect while `has_topics_enabled` is on.
+  - `can_read_all_group_messages: true` (privacy mode off) has no effect in groups where the bot already is — re-add the bot or make it an admin for the change to apply there.
+- **`BotFullInfo` (BREAKING):** `getMe` now returns `BotFullInfo`, not `User`. Full `BotFullInfo` fields: `id`, `is_bot`, `first_name`, `username` (optional), `active_usernames` (optional), `can_join_groups`, `can_read_all_group_messages`, `supports_guest_queries`, `supports_inline_queries`, `inline_query_placeholder` (optional), `needs_inline_query_location`, `inline_feedback_share_denominator`, `can_connect_to_business`, `can_manage_bots`, `supports_join_request_queries`, `can_communicate_with_bots`, `has_topics_enabled`, `allows_users_to_create_topics`, `has_topic_sidebar`. New fields vs. the old `getMe`: `active_usernames`, `inline_query_placeholder`, `needs_inline_query_location`, `has_topic_sidebar`. `BotFullInfo` has **no** `last_name`, `language_code`, or `is_premium`. A plain `User` now holds only: `id`, `is_bot`, `first_name`, `last_name`, `username`, `language_code`, `is_premium`, `added_to_attachment_menu`. Code that types `getMe` as `User` or reads getMe-only fields from other `User` objects will break.
+- **`callback_query_mode` — `auto` vs. `inline` are different:**
+  - `"default"`: callbacks always arrive with the `message` field.
+  - `"auto"`: callbacks arrive with `inline_message_id` instead of `message` **only when the message is inaccessible** to the bot; otherwise `message` is used.
+  - `"inline"`: callbacks **always** arrive with `inline_message_id` instead of `message`.
+  Handlers must accept a missing `message` whenever the mode is not `default`.
 - **Bot invite links:** Owners can invite up to 10 users at once via `https://t.me/botinvite/<bot_username>`; `WriteAccessAllowed` gained `inviter`.
 
 ### 3.6. Other 10.4 Additions Relevant to Rich Messages
 
 - **Quote rich messages:** `TextQuote.rich_texts` and `ReplyParameters.quote_rich_texts` — quote a part of a Rich Message.
 - **Ephemeral callback-only replies:** See Hard Rule 13 — `ephemeral_message_parameters: {"callback_query_id": "<id>"}` alone, no `chat_id` / `receiver_user_id` needed (except channel direct-message chats).
-- **New entity types:** `RichTextTonAddress` / `MessageEntity` type `ton_address` (TON blockchain address) and `ton_wallet_card` on `ChatFullInfo`, plus `MessageEntity` type `bank_card_number`. These are auto-detected entities — do not wrap them in extra markup; keep them as plain text so detection works, or set `skip_entity_detection: true` to suppress it.
+- **New entity types:** `RichTextTonAddress` / `MessageEntity` type `ton_address` (a TON blockchain address, represented as a `RichText` entity in a Rich Message) and `ton_wallet_card` on `ChatFullInfo`, plus `MessageEntity` type `bank_card_number`. `bank_card_number` is an auto-detected entity, alongside URLs, email addresses, mentions, hashtags, cashtags, bot commands, and phone numbers (see §4 `skip_entity_detection`). To suppress auto-detection, set `skip_entity_detection: true`.
 - **Other 10.4:** `getChatShareThemeBackdrops` / `ChatShareTheme`, `getUniqueGift`, `deleteBusinessAccountGift`, `verifyUser` / `verifyChat` gained `custom_description_parse_mode` / `custom_description_entities`, `PaidMessagesWaived` service message, secondary bot usernames ending in `agent` / `ai` / `app` / `game` / `gay` for Premium owners, and topic links in private chats (`https://t.me/<bot_username>/<message_thread_id>`).
 
 ---
@@ -201,13 +311,14 @@ interface InputRichMessage {
 - `html`: Document markup using supported Telegram Rich Message HTML tags.
 - `markdown`: Document markup using Telegram Rich Markdown extended syntax.
 - `blocks`: Direct block-tree array without parsing strings.
-- `media`: Array of attached media objects (`tg://photo?id=...`).
+- `media`: Array of `InputRichMessageMedia` objects for media specified in the `html`/`markdown` fields using `tg://photo?id=`, `tg://video?id=`, `tg://document?id=`, or `tg://audio?id=` links. Each entry: `id` (1–64 chars, only `A-Z`, `a-z`, `0-9`, `_`, `-`) and `media` (`InputMediaAnimation` | `InputMediaAudio` | `InputMediaDocument` | `InputMediaPhoto` | `InputMediaVideo` | `InputMediaVoiceNote`). Everything except the media itself and its properties is ignored.
+- `InputRichMessageContent`: the inline-query / Web App counterpart of `InputRichMessage` — the type to return a rich message from an inline query or a Web App. It is not a send-method parameter; see the official inline-mode docs for its fields.
 - `is_rtl`: Boolean flag to enforce full Right-to-Left document layout.
-- `skip_entity_detection`: If `true`, disables auto-linking of phone numbers, IBANs, and URLs.
+- `skip_entity_detection`: If `true`, disables automatic detection of entities: URLs, email addresses, username mentions, hashtags, cashtags, bot commands, phone numbers, and bank card numbers. (IBANs are **not** in the official auto-detection list — do not list them as auto-detected.) Clients also show an "Open this link?" alert with the full URL before opening an inline link.
 
 ---
 
-## 5. Complete 26+ Native HTML Tag & Attribute Catalog
+## 5. Native HTML Tag & Attribute Catalog (Bot API 10.1–10.5)
 
 Telegram Rich Messages support a focused subset of semantic HTML tags optimized for messaging interfaces:
 
@@ -225,27 +336,138 @@ Telegram Rich Messages support a focused subset of semantic HTML tags optimized 
 | `<summary>` | Always-visible header toggle for `<details>` | None |
 | `<ul>` | Unordered bulleted list | None |
 | `<ol>` | Ordered numbered list | `start="N"`, `type="a\|i"`, `reversed` |
-| `<li>` | List item | `value="N"` |
+| `<li>` | List item | `value="N"`, `type="a\|i"` (also on `<li>`, e.g. `<li value="7" type="i">`) |
+| `<b>`, `<strong>` | Bold text | None |
+| `<i>`, `<em>` | Italic text | None |
+| `<u>`, `<ins>` | Underlined text | None |
+| `<s>`, `<strike>`, `<del>` | Strikethrough text | None |
+| `<code>` | Inline fixed-width code | None (language cannot be specified on standalone `<code>`) |
+| `<pre>` | Preformatted fixed-width code block | Use nested `<pre><code class="language-python">…</code></pre>` to set the programming language; a language cannot be specified on a standalone `<code>` tag |
+| `<mark>` | Marked (highlighted) text | None |
+| `<sub>` | Subscript text | None |
+| `<sup>` | Superscript text | None |
+| `<br>` | Line break (inside `<blockquote>` and other text) | None (self-closing) |
 | `<input type="checkbox">` | Interactive checklist box | `checked` (or `- [x]` / `- [ ]` in Markdown) |
 | `<blockquote>` | Blockquote container | `expandable` (for collapsed toggle; in `blocks` mode since 10.5 use `blocks`, not `text`, inside `RichBlockExpandableBlockQuotation`) |
 | `<aside>` | Magazine-style prominent pull quote | Works with `<cite>` |
 | `<cite>` | Author, photographer, or citation source | None |
 | `<tg-button-row>` | Horizontal flex container for in-text buttons | `align="left\|center\|right"` |
-| `<tg-button>` | In-text interactive button (in `<tg-button-row>` or `<p>`) | `type`, `style="primary\|success\|danger\|link"`, `url`, `data`, `text` |
+| `<tg-button>` | In-text interactive button (in `<tg-button-row>` or `<p>`) | `type`, `style="primary\|success\|danger\|link"`, `url`, `data`, `text`, `query` (for `switch_inline_query*`), `forward-text` and `request-write-access` (for `login_url`), `allow-user-chats`, `allow-bot-chats`, `allow-group-chats`, `allow-channel-chats` (for `switch_inline_query_chosen_chat`) |
 | `<tg-collage>` | Multi-media mosaic grid | Works with `<figcaption>` and `<cite>` |
 | `<tg-slideshow>` | Touch-swipeable carousel slideshow | Works with `<figcaption>` and `<cite>` |
 | `<tg-document>` | Embedded file/document block (Added in Bot API 10.3) | `src` (HTTPS or `tg://document?id=...`) |
-| `<tg-map>` | Native interactive map preview | `lat`, `long`, `zoom="0-24"`, `width`, `height` (self-closing) |
+| `<tg-map>` | Native interactive map preview | `lat`, `long`, `zoom`, `width`, `height` (self-closing). **Zoom range unverified:** this skill lists `zoom="0-24"`; other sources mirroring the official docs say `RichBlockMap.zoom` is 13–20. Verify against core.telegram.org before asserting either. Map also supports a caption (`RichBlockCaption`) in blocks mode. |
 | `<tg-math>` | Inline LaTeX mathematical equation | None (or `$formula$` in Markdown) |
 | `<tg-math-block>` | Display block LaTeX equation in HTML mode | None (or `$$...$$` in Markdown) |
-| `<tg-time>` | Adaptive locale-aware time formatter | `unix="1710000000"`, `format="wDT"` (regex: `r\|w?[dD]?[tT]?`) |
-| `<tg-emoji>` | Custom Telegram Premium animated emoji | `emoji-id="5368324170671202286"` |
+| `<tg-time>` | Adaptive locale-aware time formatter | `unix="1710000000"`, `format="wDT"` (regex: `r\|w?[dD]?[tT]?`). Markdown form: `![text](tg://time?unix=…&format=…)` |
+| `<tg-emoji>` | Custom Telegram Premium animated emoji | `emoji-id="5368324170671202286"`. Only for bots whose owner has Telegram Premium or that purchased usernames on Fragment. **Always provide a standard Unicode fallback emoji** inside the tag for clients/notifications that do not render custom animations. |
 | `<tg-thinking>` | Animated AI reasoning state (**Drafts only**) | None |
 | `<tg-spoiler>` | Concealed tap-to-reveal content | None (or `\|\|text\|\|` in Markdown) |
 | `<tg-reference>` | Footnote or anchor destination | `name="note-1"` |
 | `<a>` | Hyperlink, anchor jump, mention, or action | `href`, `name` |
 | `<img>`, `<video>`, `<audio>` | Media blocks | `src`, `tg-spoiler` |
 | `<figure>`, `<figcaption>` | Media container with caption and credit | None |
+
+### 5.1. `RichText*` Entity Catalog (blocks mode)
+
+In `blocks` mode every inline span is a `RichText` value (a plain string, or a single-element object). This is the complete list (10.1, plus `Button` in 10.3 and `TonAddress` in 10.4):
+
+| `RichText` type | Meaning | HTML / Markdown mapping |
+| :--- | :--- | :--- |
+| `RichTextBold` | Bold | `<b>` / `<strong>`, `**…**` |
+| `RichTextItalic` | Italic | `<i>` / `<em>`, `*…*` / `_…_` |
+| `RichTextUnderline` | Underline | `<u>` / `<ins>` |
+| `RichTextStrikethrough` | Strikethrough | `<s>` / `<strike>` / `<del>`, `~~…~~` |
+| `RichTextSpoiler` | Spoiler | `<tg-spoiler>`, `\|\|…\|\|` |
+| `RichTextDateTime` | Date/time | `<tg-time>`, `tg://time?unix=…` |
+| `RichTextTextMention` | Mention of a user by ID | `<a href="tg://user?id=…">` |
+| `RichTextSubscript` | Subscript | `<sub>` |
+| `RichTextSuperscript` | Superscript | `<sup>` |
+| `RichTextMarked` | Marked / highlighted | `<mark>`, `==…==` |
+| `RichTextCode` | Inline code | `<code>`, `` `…` `` |
+| `RichTextCustomEmoji` | Custom emoji | `<tg-emoji>`, `tg://emoji?id=…` |
+| `RichTextMathematicalExpression` | Inline LaTeX | `<tg-math>`, `$…$` |
+| `RichTextUrl` | URL | `<a href="https://…">`, `[…](https://…)` |
+| `RichTextEmailAddress` | Email address | `<a href="mailto:…">` |
+| `RichTextPhoneNumber` | Phone number | `<a href="tel:…">` |
+| `RichTextBankCardNumber` | Bank card number (auto-detected) | Plain text `4242 4242 4242 4242` |
+| `RichTextMention` | `@username` mention | Plain text `@username` |
+| `RichTextHashtag` | Hashtag | Plain text `#hashtag` |
+| `RichTextCashtag` | Cashtag | Plain text `$USD` |
+| `RichTextBotCommand` | Bot command | Plain text `/command` |
+| `RichTextAnchor` | Anchor target | `<a name="…"></a>` |
+| `RichTextAnchorLink` | Link to an anchor | `<a href="#…">` |
+| `RichTextReference` | Referenced (footnote) text | `<tg-reference name="…">` |
+| `RichTextReferenceLink` | Link to referenced text | `<a href="#note-1">` |
+| `RichTextButton` | Button inside text (10.3) | `<tg-button>` inside `<p>` |
+| `RichTextTonAddress` | TON blockchain address (10.4) | Plain TON address text |
+
+### 5.2. `InputRichBlock*` Field Tables (blocks mode)
+
+```typescript
+// Ordered lists: a list is sent as ORDERED when any of its items carries
+// `value` or `type`; there is no separate `ordered` flag on the list itself.
+interface InputRichBlockListItem {
+  blocks: InputRichBlock[];   // item content
+  has_checkbox?: boolean;     // task-list item
+  is_checked?: boolean;       // checked task-list item
+  value?: number;             // explicit number; makes the list ordered
+  type?: "a" | "i" | number;  // label type: "a" = letters, "i" = roman, number = decimals
+}
+interface RichBlockTableCell {
+  text?: RichText;            // OMITTED = invisible cell
+  is_header?: boolean;
+  colspan?: number;
+  rowspan?: number;
+  align?: "left" | "center" | "right";   // required in blocks mode
+  valign?: "top" | "middle" | "bottom";  // required in blocks mode
+}
+interface InputRichBlockTable {
+  cells: RichBlockTableCell[][];  // rows of cells
+  is_bordered?: boolean; is_striped?: boolean; is_compact?: boolean;  // 10.3: is_compact
+  caption?: RichText;
+}
+interface InputRichBlockSectionHeading { text: RichText; size: number; }  // size 1–6 = <h1>–<h6>
+interface InputRichBlockDetails { summary: RichText; blocks: InputRichBlock[]; is_open?: boolean; }
+interface InputRichBlockBlockQuotation { blocks: InputRichBlock[]; credit?: RichText; }
+interface InputRichBlockExpandableBlockQuotation { blocks: InputRichBlock[]; credit?: RichText; }  // 10.5: blocks, NOT text
+interface InputRichBlockPullQuotation { blocks: InputRichBlock[]; credit?: RichText; }
+interface InputRichBlockMap { location: { latitude: number; longitude: number }; zoom?: number; width?: number; height?: number; caption?: RichBlockCaption; }
+interface InputRichBlockCollage { blocks: InputRichBlock[]; caption?: RichBlockCaption; }
+interface InputRichBlockSlideshow { blocks: InputRichBlock[]; caption?: RichBlockCaption; }
+interface RichBlockCaption { text: RichText; credit?: RichText; }
+interface InputRichBlockPreformatted { text: RichText; language?: string; }
+interface InputRichBlockParagraph { text: RichText; }
+interface InputRichBlockThinking { text: RichText; }  // drafts only
+```
+
+### 5.3. Markdown Syntax Catalog
+
+| Syntax | Meaning | Notes |
+| :--- | :--- | :--- |
+| `**…**`, `__…__` | Bold | — |
+| `*…*`, `_…_` | Italic | — |
+| `~~…~~` | Strikethrough | — |
+| `` `…` `` | Inline code | Language cannot be set on standalone code; use ` ```lang ` blocks |
+| `==…==` | Marked / highlighted | — |
+| `\|\|…\|\|` | Spoiler | — |
+| `[text](https://…)`, `[text](mailto:…)`, `[text](tel:…)`, `[text](tg://user?id=…)` | Links, email, phone, user mention | — |
+| `![👍](tg://emoji?id=…)` | Custom emoji | Unicode fallback in brackets |
+| `![text](tg://time?unix=…&format=…)` | Date/time | See §8 / `api_reference.md` §8 |
+| `#`–`######` | Headings 1–6 | — |
+| ` ``` ` / ` ```python ` | Preformatted code block (with language) | — |
+| ` ```math ` | Display LaTeX block | — |
+| `$…$`, `$$…$$` | Inline / display LaTeX | — |
+| `---` | Horizontal divider (`<hr/>`) | — |
+| `> …` | Block quotation | — |
+| `[^id]` / `[^id]: …` | Footnotes | — |
+| `- [ ]`, `- [x]` | Task list (unchecked / checked) | — |
+| `-`, `*`, `+` / `1.` | Unordered / ordered list | — |
+| `![](url "caption")` | Media: photo / video / audio / voice note / animation / document | Caption in quotes; `.ogg` = voice note, `.gif` = animation |
+| GFM tables `| … |` | Native tables | — |
+
+**Inline-HTML escape hatch:** inside Markdown mode you may also use inline HTML for things Markdown cannot express: `<u>`, `<sub>`, `<sup>`, `<a name="…">`, `<aside>`, `<tg-map>`, `<tg-button>`, and other inline tags from §5. Media files can be specified only as separate media blocks, and media blocks support only HTTP and HTTPS URLs.
+
 
 ---
 
@@ -255,7 +477,7 @@ Telegram Rich Messages support a focused subset of semantic HTML tags optimized 
 > 1. **Behavior A: Bottom Action Bar (`<tg-button-row align="center">`)** — Placed at the very bottom of the message as a dedicated action grid (payments, confirmations, status changes). **Rule:** Never append trailing paragraphs, footers, or text below the bottom Action Bar. Never fall back to monochromatic legacy `reply_markup` when styled buttons are requested.
 > 2. **Behavior B: True Inline Buttons (`<p>...<tg-button>...</tg-button>...</p>`)** — Embedded directly inside running body text as action chips (e.g. tap-to-copy promo codes, contextual callbacks).
 
-Buttons support 4 distinct visual styles and 9 action types:
+Buttons support 4 distinct visual styles and 9 action types. **Button text restriction:** `RichMessageButton.text` may contain only plain text, `RichTextCustomEmoji`, and `RichTextDateTime` entities — no bold, links, or other formatting inside a button.
 
 ### Visual Styles (`style`)
 - `primary`: Default Telegram accent blue button.
@@ -268,10 +490,10 @@ Buttons support 4 distinct visual styles and 9 action types:
 - `callback_data`: Sends 1–64 bytes of payload back to the bot (`data="action_key"`).
 - `copy_text`: Copies a specific text string directly to the user's clipboard (`text="PROMO2026"`).
 - `web_app`: Opens a Telegram Mini App (**1-on-1 private chat only**).
-- `login_url`: Telegram OAuth login redirection (supports `forward-text` and `request-write-access`).
+- `login_url`: Telegram OAuth login redirection (attributes `forward-text` and `request-write-access`; HTML attribute is `url`, not `href`). **Not supported for ephemeral messages**, and requires a domain set up via @BotFather.
 - `switch_inline_query`: Prompts user to select a chat and inserts inline query.
 - `switch_inline_query_current_chat`: Inserts query into the current chat input field.
-- `switch_inline_query_chosen_chat`: Prompts chat selection filtered by criteria (`allow-user-chats`, `allow-group-chats`, etc.).
+- `switch_inline_query_chosen_chat`: Prompts chat selection filtered by criteria — attributes: `allow-user-chats`, `allow-bot-chats`, `allow-group-chats`, `allow-channel-chats`.
 - `disabled`: Renders a non-interactive, disabled button state (supports `style="primary|danger|..."`).
 
 ---
@@ -322,6 +544,8 @@ $$
 - **RTL Note:** Keep Latin math variables inside `$...$` delimiters to avoid bidirectional character reordering.
 
 ### 7.3. Swipeable Carousels & Collages
+
+**Media rules (official):** media files can be specified only as separate media blocks, and media blocks support only HTTP and HTTPS URLs. In blocks mode a collage/slideshow contains media *blocks*, not just `<img>` tags. Video fields include `duration`, `width`, `height`, `thumbnail`, `supports_streaming`, `has_spoiler`; a `.gif` via `<video>` is an animation, a `.ogg` via `<audio>` is a voice note.
 Embed touch-swipeable galleries or image mosaics directly in messages:
 ```html
 <tg-slideshow>
@@ -381,7 +605,7 @@ On Telegram mobile (Android & iOS), tapping a monospaced element (`<code>...</co
 - **1 Button per Row:** Use for primary Call-to-Action (CTA) items or long button text (>15 characters).
 - **2 Buttons per Row:** Ideal for binary choices (`Approve` / `Reject`, `Yes` / `No`).
 - **3 to 4 Buttons per Row:** Only for pagination (`⬅️`, `1/5`, `➡️`) or compact numbers.
-- **Max Limits:** Maximum 8 buttons per `<tg-button-row>`, maximum 10 rows per message.
+- **Max Limits:** Maximum 8 buttons per `<tg-button-row>`, maximum 10 rows per message (skill guideline — unverified in official docs, see Hard Rule 4).
 
 ### 8.4. Plain Reply vs. Rich Canvas Decision Rule
 - **Length ≤ 3 lines AND simple conversational text:** Send standard message or reaction.
@@ -488,7 +712,7 @@ When requested to compose, validate, format, or publish a Telegram Rich Message:
 
 <tg-button-row align="center">
   <tg-button type="url" style="success" url="https://t.me/Shop_Bot?start=order_904">📦 Track My Order</tg-button>
-  <tg-button type="url" style="primary" url="tg://user?id=1617904234">💬 Contact Support</tg-button>
+  <tg-button type="url" style="primary" url="tg://user?id=123456789">💬 Contact Support</tg-button>
 </tg-button-row>
 
 <footer>Enterprise Digital Services — Instant Cloud Delivery</footer>
@@ -499,7 +723,7 @@ When requested to compose, validate, format, or publish a Telegram Rich Message:
 ### 10.2. Live Rates & Cryptocurrency Dashboard (HTML Mode)
 ```html
 <h2>⚡️ Live Market Exchange Rates</h2>
-<p>Last synced: <tg-time unix="1727827200" format="wDT">12:00 UTC</tg-time></p>
+<p>Last synced: <tg-time unix="1796083200" format="wDT">12:00 UTC</tg-time></p>
 
 <table bordered compact striped>
   <caption>24-Hour Spot Prices & Price Action</caption>

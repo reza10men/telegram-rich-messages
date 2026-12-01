@@ -30,6 +30,10 @@ Level 4: Text Reply (Many Taps)      → High friction (only when open input is 
 | **Multi-Metric / Financial / Product Data** | **Native HTML Table** (`<table bordered striped compact>`) | Responsive, native borders, aligned columns without monospace font distortion. |
 | **Long Supplementary Information / Technical Logs** | **Collapsible Drawer** (`<details>` & `<summary>`) | Keeps chat clean and prevents mobile message scrolling fatigue while preserving full details. |
 | **Real-Time Live AI Streaming** | **Ephemeral Draft** (`sendRichMessageDraft` with `<tg-thinking>`) | Smooth animated typing preview; native Stop button; zero spam in permanent history. |
+| **Interactive In-Message App** | **HTML Widget** (`sendWidget`) | Small interactive HTML block inside the message. **Blocked for general bots in production since Nov 13, 2026** — use only on the test server; ship a Rich Message fallback. |
+| **Private Reply to a Button Tap** | **Ephemeral Callback-Only Reply** (`sendRichMessage` with `ephemeral_message_parameters: {callback_query_id}` only) | Only the user who pressed the button sees it; no `chat_id` / `receiver_user_id` needed (Bot API 10.4). |
+| **Quoting Part of a Rich Message** | **Reply with `quote_rich_texts`** (`ReplyParameters`) | Quote one or more rich texts, in order; max 32 texts, total ≤1,024 chars (Bot API 10.4). |
+| **TON Address / Bank Card in Text** | **Plain text (auto-detected entity)** | `ton_address` and `bank_card_number` are auto-detected; suppress with `skip_entity_detection: true` if needed (Bot API 10.4). |
 | **Final Verified Response** | **Persistent Message** (`sendRichMessage`) | Permanent record, supports native button grids and styled canvas elements. |
 | **Progressive Task Lifecycle** | **In-Place Message Editing** (`editMessageText`) | Transforms state dynamically (e.g. `⏳ Processing...` → `✅ Order Confirmed`) without new message notifications. |
 | **Visual Gallery / E-commerce Catalog** | **Carousel (`<tg-slideshow>`) or Grid (`<tg-collage>`)** | Swipeable media cards or compact photo grid embedded right into the article. |
@@ -73,7 +77,7 @@ On Telegram iOS and Android clients, tapping an inline monospace block (`<code>`
    </tg-button-row>
    ```
 3. **3 to 4 Buttons per Row:** Only for compact numbers, pagination (`⬅️`, `1/5`, `➡️`), or short emojis.
-4. **Maximum Limits:** Maximum **8 buttons per row**, maximum **10 rows** per message.
+4. **Maximum Limits:** Maximum **8 buttons per row**, maximum **10 rows** per message (skill guideline — unverified in official docs, see SKILL.md Hard Rule 4).
 
 ### Button Style Guidelines:
 - `primary`: Default bold/accent action (Submit, Pay, Continue).

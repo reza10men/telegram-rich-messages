@@ -1,4 +1,4 @@
-# Complete Rich Blocks Catalog (Bot API 10.1–10.5)
+# Rich Blocks Catalog (Bot API 10.1–10.5)
 > Source: https://core.telegram.org/bots/api/types/inputrichblock.md
 
 This document catalogs every official Block type supported in Telegram Rich Messages.
@@ -16,7 +16,7 @@ This document catalogs every official Block type supported in Telegram Rich Mess
 | `InputRichBlockDivider` | `<hr/>` (or `---`) | Horizontal dividing line |
 | `InputRichBlockMathematicalExpression` | `<tg-math-block>` (or `$$...$$`, ` ```math `) | Display block LaTeX mathematical equation |
 | `InputRichBlockAnchor` | `<a name="..."></a>` | Target jump anchor for intra-document linking |
-| `InputRichBlockList` | `<ul>`, `<ol>` | Bulleted or numbered lists with nested `<li>` items |
+| `InputRichBlockList` | `<ul>`, `<ol>` | Bulleted or numbered lists with nested `<li>` items; a list is ORDERED when any item carries `value` or `type` |
 | `InputRichBlockBlockQuotation` | `<blockquote>` (or `>`) | Blockquote block |
 | `InputRichBlockExpandableBlockQuotation` | `<blockquote expandable>` | Collapsible/expandable quote block (Added in 10.3; in `blocks` mode since 10.5 use `blocks`, not `text`) |
 | `InputRichBlockPullQuotation` | `<aside>` with `<cite>` | Magazine pull-quote with centered emphasis and citation |
@@ -57,8 +57,18 @@ This document catalogs every official Block type supported in Telegram Rich Mess
 ### 3. `InputRichBlockExpandableBlockQuotation`
 - Added in Bot API 10.3.
 - Allows long quotes to collapse by default, expanding with a client-native toggle button.
+- **Bot API 10.5 (BREAKING):** in `blocks` mode the `text` field was replaced by `blocks` — `InputRichBlockExpandableBlockQuotation` now takes `blocks: InputRichBlock[]` (arbitrary nested blocks) plus an optional `credit: RichText`. HTML mode is unchanged.
 - Syntax:
   - HTML: `<blockquote expandable>Long text...<cite>Author</cite></blockquote>`
+  - Blocks: `{"type": "expandable_block_quotation", "blocks": [...], "credit": {...}}`
+
+### 5. `InputRichBlockListItem` and `RichBlockTableCell` (field reference)
+- `InputRichBlockListItem`: `blocks`, `has_checkbox`, `is_checked`, `value`, `type` (`"a"` | `"i"` | number). A list is ordered when any item carries `value` or `type`.
+- `RichBlockTableCell`: `text` (omitted = invisible cell), `is_header`, `colspan`, `rowspan`, `align` and `valign` (required in blocks mode).
+- `InputRichBlockSectionHeading`: `text`, `size` (1–6 = `<h1>`–`<h6>`).
+- `InputRichBlockDetails`: `summary`, `blocks`, `is_open`.
+- `InputRichBlockBlockQuotation` / `InputRichBlockPullQuotation`: `blocks`, `credit`.
+- `InputRichBlockCollage` / `InputRichBlockSlideshow` / `InputRichBlockMap`: optional `caption` (`RichBlockCaption`: `text` + `credit`).
 
 ### 4. `InputRichBlockMap`
 - Embeds interactive map preview.

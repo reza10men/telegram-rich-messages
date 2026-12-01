@@ -1,3 +1,11 @@
+<!--
+  Markdown syntax used in this template (documented in the skill's Markdown catalog):
+  - Footnotes: [^ref1] / [^ref2] with definitions [^ref1]: ... at the end.
+  - Marked/highlighted text: ==...== (e.g. ==خلاصه اجرایی...==, ==فعال در پروداکشن==).
+  - GFM tables, task lists (- [x] / - [ ]), LaTeX $...$ and $$...$$, details/summary blocks.
+  Do not remove this syntax — it is intentional; the validator does not currently
+  check footnote / ==marked== rendering, so verify rendering in @RichTextDemoBot.
+-->
 # معماری نوین میکروسرویس‌ها در مقیاس سازمانی
 
 ==خلاصه اجرایی: پیاده‌سازی سیستم توزیع‌شده با قابلیت تحمل خطای بالا و تاخیر کمتر از ۱۰ میلی‌ثانیه بر بستر کلاود نیتیو.==

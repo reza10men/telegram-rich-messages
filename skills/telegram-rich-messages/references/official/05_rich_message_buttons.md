@@ -58,3 +58,5 @@ Example in HTML mode:
   <tg-button type="disabled" style="danger">Sold Out</tg-button>
 </tg-button-row>
 ```
+
+> **Note (Bot API 10.4/10.5):** `login_url` also requires a domain set up via @BotFather (see `01_rich_messages_specification.md`). `callback_data` is 1–64 bytes; exceeding it returns `BUTTON_DATA_INVALID`.

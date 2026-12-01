@@ -1,3 +1,12 @@
+<!--
+  Markdown syntax used in this template (documented in the skill's Markdown catalog):
+  - Footnotes: [^ref_vaswani] with definition [^ref_vaswani]: ... at the end.
+  - Marked/highlighted text: ==...== (e.g. ==خلاصه مقاله...==, ==۱۴,۵۰۰==).
+  - LaTeX $...$ and $$...$$ (including \begin{bmatrix} matrices), GFM tables,
+    task lists (- [x] / - [ ]), details/summary blocks.
+  Do not remove this syntax — it is intentional; the validator does not currently
+  check footnote / ==marked== rendering, so verify rendering in @RichTextDemoBot.
+-->
 # فرمولاسیون ریاضی و بهینه‌سازی توجه پراکنده در ترنسفورمرها
 
 ==خلاصه مقاله: بررسی الگوریتم Sparse-Attention با پیچیدگی $\mathcal{O}(N \sqrt{N})$ جهت پردازش پنجره زمینه میلیونی.==

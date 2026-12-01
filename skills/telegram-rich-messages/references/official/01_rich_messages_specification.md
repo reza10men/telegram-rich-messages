@@ -1,7 +1,7 @@
 # Official Telegram Bot API 10.1–10.5 Rich Messages Specification
 > Source: https://core.telegram.org/bots/api/rich-messages.md  
 > Canonical Location: Telegram Bot API — Rich messages  
-> Validated: October 2026
+> Validated: December 2026 (Bot API 10.5; 10.4/10.5 additions are in SKILL.md §3.4–3.6 and references/official/09_bot_api_10_changelog.md)
 
 The following methods and objects allow your bot to handle and send rich messages.
 

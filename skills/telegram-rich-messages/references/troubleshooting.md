@@ -8,7 +8,7 @@
 
 | Parameter | Telegram Hard Ceiling | API Failure / Consequence | Recommended Engineering Practice |
 | :--- | :--- | :--- | :--- |
-| **Message Character Length** | 32,768 UTF-8 characters | `400: message is too long` | Pre-flight character count. Keep body under **8,000 characters** safe threshold; wrap secondary content in `<details>`. |
+| **Message Character Length** | 32,768 UTF-8 characters | `400: message is too long` | Pre-flight character count. Keep body under **8,000 characters** safe threshold (unofficial heuristic — see §3.1); wrap secondary content in `<details>`. |
 | **Total Block Count** | Max 500 structural blocks | Document validation rejection | Consolidate consecutive paragraphs; paginate long lists. |
 | **Nesting Depth** | Max 16 levels | Hierarchy validation error | Maintain shallow nesting structures; avoid deep nested lists/quotes. |
 | **Media Attachments** | Max 50 items per message | Validation rejection | Group media in albums or link externally. |
@@ -18,7 +18,12 @@
 | **Callback Data Size** | 1 to 64 bytes UTF-8 | `BUTTON_DATA_INVALID` | Store state in Redis/database; send short numeric ID or hashed token. |
 | **Private Chat Throughput** | 1 message per second | `429: Too Many Requests` | Implement token bucket queue; respect `parameters.retry_after`. |
 | **Group Chat Throughput** | 20 messages per minute | `429: Too Many Requests` | Batch notifications and throttle updates. |
-| **Bot Broadcast Rate** | 30 messages per second | Global 429 rate limit | Enable `allow_paid_broadcast: true` using Telegram Stars. |
+| **Bot Broadcast Rate** | 30 messages per second (1,000/s with `allow_paid_broadcast`; only successfully delivered messages are charged) | Global 429 rate limit | Enable `allow_paid_broadcast: true` using Telegram Stars. |
+| **Widget Caption / Data** | Caption ≤1,024 chars; `chat_data`/`public_data` 0–1,024 bytes each | `INPUT_MEDIA_WIDGET_TOO_LARGE` / `DATA_TOO_LARGE` | Keep widget HTML ≤32,768 raw / ≤4,096 compressed; state ≤1,024 bytes. |
+| **Widget Query** | 1–64 bytes per request; ≤5 queries per 5 seconds per user | Queries dropped / throttled | Debounce widget queries client-side. |
+| **Quote (`quote` / `quote_rich_texts`)** | Total ≤1,024 chars; at most 32 quoted texts | Send fails | Keep quotes short and exact (see SKILL.md §3.8). |
+| **Edit Text Length** | `text` 1–4,096 chars in `editMessageText` / `editEphemeralMessageText` | `400 Bad Request` | Keep edited text within 1–4,096 chars. |
+| **Edit Rate** | ~1 edit per second per chat | `429: Too Many Requests` | Throttle edits like sends; short bursts are tolerated, then 429s start. Flood limits are not raised in the test environment — they can be stricter there. |
 
 ---
 
@@ -53,7 +58,7 @@
 - **Fix:** Send `blocks: [...]` (arbitrary nested blocks), not `text: "..."`. HTML mode `<blockquote expandable>` is unchanged.
 
 ### 8. `CallbackQuery` has no `message` field (Bot API 10.5, `callback_query_mode`)
-- **Cause:** With `callback_query_mode: auto` or `inline` (via `setMySettings`), callbacks from buttons in messages the bot sent arrive with `inline_message_id` instead of `message`.
+- **Cause:** With `callback_query_mode: auto` or `inline` (via `setMySettings`), callbacks from buttons in messages the bot sent arrive with `inline_message_id` instead of `message`. The two modes differ: `"auto"` uses `inline_message_id` **only when the message is inaccessible** to the bot; `"inline"` **always** uses `inline_message_id`. `"default"` always uses `message`.
 - **Fix:** Handle a missing `message`; use `inline_message_id` to edit/answer that message. Keep `default` mode unless you need the new behaviour.
 
 ### 9. `getMe` typed as `User` breaks (Bot API 10.5)
@@ -66,13 +71,42 @@
   - For Action Bars ("دکمه شیشه‌ای انتهای پیام"): place `<tg-button-row>` strictly at the bottom with NO trailing text or `<footer>`.
   - For True Inline buttons ("دکمه درون‌متنی"): place `<tg-button>` directly inside `<p>` paragraphs. Never use legacy `reply_markup` unless explicitly required.
 
+## 2A. Error Catalogue — Envelope and Common Errors
+
+**Envelope shape:** every Bot API error is `{ok: false, error_code, description, parameters?}`. The `description` string is the stable identifier to match on (the numeric `error_code` is subject to change). `parameters` carries `retry_after` (on 429) and `migrate_to_chat_id` (when a group migrates to a supergroup).
+
+| Error (`description`) | Meaning / Cause | Fix |
+| :--- | :--- | :--- |
+| `Bad Request: message is too long` | Rich message over 32,768 UTF-8 chars (or `text` over 4,096 in `editMessageText`) | Shorten, paginate, or wrap secondary sections in `<details>` |
+| `Bad Request: message text is empty` | Empty `text` / empty rich message | Send non-empty content (an empty draft is only a placeholder) |
+| `Bad Request: can't parse entities` | Malformed entities / parse-mode mismatch in `text` | Fix entity offsets or use `rich_message` instead |
+| `Bad Request: chat not found` | Wrong `chat_id` / bot has no access to the chat | Verify the chat ID and that the bot is a member |
+| `Bad Request: user not found` | Wrong user ID | Verify the user ID |
+| `Bad Request: message not found` | Wrong `message_id`, or the message was deleted | Verify the ID; do not retry blindly |
+| `Bad Request: message can't be edited` | Message type / age / business rules forbid editing | Check the 48-hour business-edit window and message type |
+| `Bad Request: message is not modified` | Edit content is identical to the current message | Make edits idempotent-aware: skip the edit when nothing changed |
+| `Bad Request: BUTTON_DATA_INVALID` | `callback_data` over 64 bytes or invalid UTF-8 | Shorten callback data to 1–64 bytes; store state server-side |
+| `Bad Request: CHAT_WRITE_FORBIDDEN` / `have no rights to send a message` | Bot lacks send rights in the chat | Check bot permissions / admin rights |
+| `Forbidden: bot was blocked by the user` | User blocked the bot | Stop sending; do not retry |
+| `Forbidden: bot is not a member of the supergroup` | Bot was removed / never added | Re-add the bot |
+| `401 Unauthorized` | Bad or revoked bot token | Re-check the token; reconnect via the secure credential flow |
+| `404 Not Found` | Wrong method path or unknown bot token | Check the method name and token |
+| `409 Conflict` | `getUpdates` and webhook are both active | Use either polling or webhook, not both |
+| `429 Too Many Requests` | Rate limit; `parameters.retry_after` tells how long to wait | Back off for `retry_after` seconds; do not retry immediately |
+| `502 Bad Gateway` / `504 Gateway Timeout` | Telegram server-side transient failure | Retry with backoff after a short delay |
+| `INPUT_MEDIA_WIDGET_TOO_LARGE` | Widget HTML >32,768 raw or >4,096 compressed | Shrink the widget HTML |
+| `INPUT_MEDIA_WIDGET_DATA_TOO_LARGE` | `chat_data` / `public_data` >1,024 bytes | Shrink widget state |
+| `INPUT_MEDIA_WIDGET_HTML_INVALID` | Widget HTML has invalid UTF-8 or a NUL byte | Fix the HTML encoding |
+| `INPUT_MEDIA_WIDGET_NOT_ALLOWED` | General bots blocked from widgets since Nov 13, 2026 | Do not retry in production; use a Rich Message fallback |
+
+
 ---
 
 ## 3. Known Client Quirks & Inconsistencies
 
 ### 1. Silent Truncation on Large Tables (>8,000 Characters)
 - **Symptom:** Telegram API returns HTTP 200 `ok: true`, but desktop clients (Windows/macOS) and older mobile apps silently truncate the message, failing to display the bottom content.
-- **Mitigation:** Adhere to the **8,000 character safe threshold**. Wrap long supplementary data in collapsible `<details><summary>View Details</summary>...</details>` blocks.
+- **Mitigation:** Adhere to the **8,000 character safe threshold**. Wrap long supplementary data in collapsible `<details><summary>View Details</summary>...</details>` blocks. This threshold is this skill's own heuristic, not an official Telegram limit.
 
 ### 2. Legacy Client Fallback (Pre-Mid-2026 Apps)
 - **Symptom:** Users on outdated Telegram client versions see unstyled plain text fallback.
