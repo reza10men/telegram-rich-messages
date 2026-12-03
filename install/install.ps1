@@ -1,6 +1,6 @@
 # ==============================================================================
 # Telegram Skills Installer for Windows PowerShell
-# Installs both telegram-rich-messages and telegram-serverless skills
+# Installs both telegram-skills-bot and telegram-serverless skills
 # ==============================================================================
 
 $ErrorActionPreference = "Stop"
@@ -11,20 +11,20 @@ if (-not $scriptDir) { $scriptDir = (Get-Location).Path }
 $projectRoot = Split-Path -Parent $scriptDir
 $claudeSkillsDir = Join-Path $env:USERPROFILE ".claude\skills"
 
-$richTarget = Join-Path $claudeSkillsDir "telegram-rich-messages"
+$botTarget = Join-Path $claudeSkillsDir "telegram-skills-bot"
 $serverlessTarget = Join-Path $claudeSkillsDir "telegram-serverless"
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "Installing Telegram Skills into Claude Code..." -ForegroundColor Green
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-# 1. Install telegram-rich-messages
-$richSource = Join-Path $projectRoot "skills\telegram-rich-messages"
-if (Test-Path $richSource) {
-    Write-Host "[*] Installing telegram-rich-messages..." -ForegroundColor Yellow
-    if (-not (Test-Path $richTarget)) { New-Item -ItemType Directory -Path $richTarget -Force | Out-Null }
-    Copy-Item -Path "$richSource\*" -Destination $richTarget -Recurse -Force
-    Write-Host "[OK] Installed to: $richTarget" -ForegroundColor Green
+# 1. Install telegram-skills-bot
+$botSource = Join-Path $projectRoot "skills\telegram-skills-bot"
+if (Test-Path $botSource) {
+    Write-Host "[*] Installing telegram-skills-bot..." -ForegroundColor Yellow
+    if (-not (Test-Path $botTarget)) { New-Item -ItemType Directory -Path $botTarget -Force | Out-Null }
+    Copy-Item -Path "$botSource\*" -Destination $botTarget -Recurse -Force
+    Write-Host "[OK] Installed to: $botTarget" -ForegroundColor Green
 }
 
 # 2. Install telegram-serverless
@@ -39,10 +39,10 @@ if (Test-Path $serverlessSource) {
 # 4. Run self-test on rich-messages validator
 try {
     $pythonCmd = (Get-Command python -ErrorAction SilentlyContinue).Source
-    if ($pythonCmd -and (Test-Path $richTarget)) {
+    if ($pythonCmd -and (Test-Path $botTarget)) {
         Write-Host "Running self-test validator..." -ForegroundColor Yellow
-        $validatorPath = Join-Path $richTarget "scripts\converter.py"
-        $templatePath = Join-Path $richTarget "scripts\templates\invoice_receipt.html"
+        $validatorPath = Join-Path $botTarget "scripts\converter.py"
+        $templatePath = Join-Path $botTarget "scripts\templates\invoice_receipt.html"
         & python $validatorPath $templatePath | Out-Null
         Write-Host "[OK] Self-test passed successfully!" -ForegroundColor Green
     }
@@ -53,6 +53,6 @@ try {
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "[SUCCESS] Skills installed successfully in Claude Code!" -ForegroundColor Green
 Write-Host "Available skills:" -ForegroundColor White
-Write-Host "  /telegram-rich-messages  (Canvas, GFM tables, LaTeX, buttons, AI drafts)" -ForegroundColor Gray
+Write-Host "  /telegram-skills-bot  (Canvas, GFM tables, LaTeX, buttons, AI drafts)" -ForegroundColor Gray
 Write-Host "  /telegram-serverless     (tgcloud CLI, V8 handlers, endpoints, SQLite)" -ForegroundColor Gray
 Write-Host "==========================================================" -ForegroundColor Cyan

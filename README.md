@@ -1,8 +1,8 @@
 [🇮🇷 راهنمای فارسی (Persian Documentation)](README_FA.md)
 
-# Telegram Rich Messages and Serverless Toolkit
+# Telegram Skills Bot — Telegram Bot Skills and Serverless Toolkit
 
-Validation tools, templates, and agent skills for building Telegram Rich Messages (Bot API 10.1–10.5) and hosting bot backends on Telegram serverless infrastructure.
+Validation tools, templates, and agent skills for building Telegram bots (Bot API 10.1–10.5) — including Rich Messages, canvas mini-documents, and serverless bot backends — and hosting bot backends on Telegram serverless infrastructure.
 
 [![Telegram Bot API](https://img.shields.io/badge/Telegram_Bot_API-10.1_to_10.5-blue.svg)](https://core.telegram.org/bots/api)
 [![Platform](https://img.shields.io/badge/Platform-Claude_Code_|_OpenClaw_|_Cursor_|_Hermes-brightgreen.svg)]()
@@ -16,7 +16,7 @@ Validation tools, templates, and agent skills for building Telegram Rich Message
 Starting with Bot API 10.1, Telegram expanded messages from 4,096-character plain text limits to 32,768-character documents with native layout components. Messages can render formatted tables, LaTeX equations, collapsible sections, in-text buttons, media carousels, and live streaming drafts.
 
 This repository packages specifications, validation scripts, and templates into two agent skills:
-- `telegram-rich-messages`: UI formatting, schema validation, canvas templates, and API publishers.
+- `telegram-skills-bot`: Telegram bot skills — Rich Messages UI formatting, schema validation, canvas templates, and API publishers. Rich Messages is one capability of this skill, not the whole skill.
 - `telegram-serverless`: Edge handlers, SQLite migrations, and Mini App endpoints deployed via the `tgcloud` CLI.
 
 ### Capabilities
@@ -61,7 +61,7 @@ install\install.bat
 ```
 
 The installer registers both skills into `~/.claude/skills/`:
-- `telegram-rich-messages`: canvas UI, formatting, validation, and templates
+- `telegram-skills-bot`: Telegram bot skills — Rich Messages canvas UI, formatting, validation, and templates
 - `telegram-serverless`: tgcloud deployment, V8 handlers, and SQLite schemas
 
 ### Other agent environments
@@ -70,11 +70,11 @@ For Cursor, Windsurf, OpenClaw, or Hermes, copy the skill directories into your 
 
 ```bash
 mkdir -p ~/.claude/skills
-cp -r skills/telegram-rich-messages ~/.claude/skills/
+cp -r skills/telegram-skills-bot ~/.claude/skills/
 cp -r skills/telegram-serverless ~/.claude/skills/
 ```
 
-If you use Cursor or Windsurf rules, point `.cursor/rules` or `.windsurfrules` to `skills/telegram-rich-messages/SKILL.md`.
+If you use Cursor or Windsurf rules, point `.cursor/rules` or `.windsurfrules` to `skills/telegram-skills-bot/SKILL.md`.
 
 ---
 
@@ -90,7 +90,7 @@ If you use Cursor or Windsurf rules, point `.cursor/rules` or `.windsurfrules` t
 │   ├── install.ps1                             # PowerShell installer
 │   └── install.bat                             # Windows batch installer
 ├── skills/
-│   ├── telegram-rich-messages/                 # Canvas UI, tables, LaTeX, and validation
+│   ├── telegram-skills-bot/                      # Telegram bot skills: Rich Messages canvas UI, tables, LaTeX, and validation
 │   │   ├── SKILL.md                            # Agent instructions and API spec
 │   │   ├── references/
 │   │   │   ├── api_reference.md                # Tag catalogue and TypeScript interfaces
@@ -125,7 +125,7 @@ If you use Cursor or Windsurf rules, point `.cursor/rules` or `.windsurfrules` t
 
 ## CLI and scripts
 
-The scripts in `skills/telegram-rich-messages/scripts/` rely solely on the Python standard library (`urllib.request`) and do not require external packages.
+The scripts in `skills/telegram-skills-bot/scripts/` rely solely on the Python standard library (`urllib.request`) and do not require external packages.
 
 ### Pre-flight validation
 
@@ -133,10 +133,10 @@ Validate markup, character counts, table limits, and tag legality before sending
 
 ```bash
 # Validate a permanent rich message
-python skills/telegram-rich-messages/scripts/converter.py skills/telegram-rich-messages/scripts/templates/invoice_receipt.html
+python skills/telegram-skills-bot/scripts/converter.py skills/telegram-skills-bot/scripts/templates/invoice_receipt.html
 
 # Validate an ephemeral streaming draft (allows <tg-thinking>)
-python skills/telegram-rich-messages/scripts/converter.py skills/telegram-rich-messages/scripts/templates/ai_streaming_draft.html --draft
+python skills/telegram-skills-bot/scripts/converter.py skills/telegram-skills-bot/scripts/templates/ai_streaming_draft.html --draft
 ```
 
 ### CLI publishing
@@ -145,16 +145,16 @@ Use `publish.py` to send messages, stream drafts, edit messages, or react:
 
 ```bash
 # Send a permanent rich message
-python skills/telegram-rich-messages/scripts/publish.py -t "BOT_TOKEN" -c "@channel_or_chat_id" -f skills/telegram-rich-messages/scripts/templates/invoice_receipt.html
+python skills/telegram-skills-bot/scripts/publish.py -t "BOT_TOKEN" -c "@channel_or_chat_id" -f skills/telegram-skills-bot/scripts/templates/invoice_receipt.html
 
 # Stream an ephemeral draft (30-second TTL)
-python skills/telegram-rich-messages/scripts/publish.py -t "BOT_TOKEN" -c "123456789" -f skills/telegram-rich-messages/scripts/templates/ai_streaming_draft.html --draft --draft-id 101
+python skills/telegram-skills-bot/scripts/publish.py -t "BOT_TOKEN" -c "123456789" -f skills/telegram-skills-bot/scripts/templates/ai_streaming_draft.html --draft --draft-id 101
 
 # Edit an existing message
-python skills/telegram-rich-messages/scripts/publish.py -t "BOT_TOKEN" -c "123456789" -f skills/telegram-rich-messages/scripts/templates/rates_dashboard.html --edit 98765
+python skills/telegram-skills-bot/scripts/publish.py -t "BOT_TOKEN" -c "123456789" -f skills/telegram-skills-bot/scripts/templates/rates_dashboard.html --edit 98765
 
 # Send an emoji reaction
-python skills/telegram-rich-messages/scripts/publish.py -t "BOT_TOKEN" -c "123456789" -m 98765 --react "👍"
+python skills/telegram-skills-bot/scripts/publish.py -t "BOT_TOKEN" -c "123456789" -m 98765 --react "👍"
 ```
 
 ### Python helper
@@ -163,7 +163,7 @@ You can also import the helper functions into your own Python scripts:
 
 ```python
 import sys
-sys.path.append("skills/telegram-rich-messages/scripts")
+sys.path.append("skills/telegram-skills-bot/scripts")
 from publish import send_telegram_rich_message
 
 response = send_telegram_rich_message(

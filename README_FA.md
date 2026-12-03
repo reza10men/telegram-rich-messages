@@ -1,8 +1,8 @@
 [🇬🇧 English Documentation](README.md)
 
-# ابزار کار با پیام‌های پیشرفته و سرورلس تلگرام (Bot API 10.1–10.5)
+# اسکیل‌های بات تلگرام (telegram-skills-bot) و ابزار سرورلس (Bot API 10.1–10.5)
 
-مجموعه‌ای از اسکیل‌های ایجنت، اسکریپت‌های اعتبارسنجی و قالب‌های کاربردی برای طراحی پیام‌های ساخت‌یافته تلگرام (Rich Messages) و استقرار بات روی زیرساخت سرورلس تلگرام (`tgcloud`).
+مجموعه‌ای از اسکیل‌های ایجنت، اسکریپت‌های اعتبارسنجی و قالب‌های کاربردی برای ساخت بات‌های تلگرام (Bot API 10.1–10.5) و استقرار بات روی زیرساخت سرورلس تلگرام (`tgcloud`). پیام‌های ساخت‌یافته تلگرام (Rich Messages) یکی از قابلیت‌های این اسکیل است، نه کل آن.
 
 ---
 
@@ -11,7 +11,7 @@
 تلگرام از نسخه Bot API 10.1 سقف پیام‌ها را از ۴۰۹۶ کاراکتر متن ساده به ۳۲۷۶۸ کاراکتر برای اسناد ساخت‌یافته افزایش داده است. در این ساختار جدید، پیام‌ها دیگر به متن ساده و بولد یا ایتالیک محدود نیستند؛ امکان درج جدول، فرمول ریاضی لاتک، بخش‌های بازشونده (آکاردئون)، دکمه‌های تعاملی داخل متن، اسلایدرهای تصویری و پیش‌نویس‌های استریم زنده (مشابه خروجی هوش مصنوعی) وجود دارد.
 
 این مخزن دو اسکیل آماده برای ایجنت‌های هوش مصنوعی (مانند Claude Code، Cursor، Windsurf، OpenClaw و Hermes) و ابزارهای خط فرمان برای کار مستقیم با این قابلیت‌ها فراهم می‌کند:
-- `telegram-rich-messages`: قالب‌های پیام، اعتبارسنجی تگ‌ها و محدودیت‌ها، و اسکریپت ارسال به API.
+- `telegram-skills-bot`: اسکیل‌های بات تلگرام — قالب‌های پیام‌های ساخت‌یافته (Rich Messages)، اعتبارسنجی تگ‌ها و محدودیت‌ها، و اسکریپت ارسال به API.
 - `telegram-serverless`: توسعه و استقرار هندلرها و پایگاه داده SQLite روی زیرساخت لبه‌ی تلگرام با ابزار `tgcloud`.
 
 ---
@@ -57,10 +57,10 @@ install\install.bat
 ```
 
 این دستورات دو اسکیل زیر را در مسیر `~/.claude/skills/` رجیستر می‌کنند:
-- `telegram-rich-messages`
+- `telegram-skills-bot`
 - `telegram-serverless`
 
-اگر از ادیتورها یا ابزارهای دیگری مثل Cursor یا Windsurf استفاده می‌کنید، می‌توانید این دو پوشه را مستقیماً در مسیر اسکیل‌های ابزار خود کپی کنید یا فایل `skills/telegram-rich-messages/SKILL.md` را به فایل قوانین پروژه‌تان (`.cursor/rules` یا `.windsurfrules`) اضافه نمایید.
+اگر از ادیتورها یا ابزارهای دیگری مثل Cursor یا Windsurf استفاده می‌کنید، می‌توانید این دو پوشه را مستقیماً در مسیر اسکیل‌های ابزار خود کپی کنید یا فایل `skills/telegram-skills-bot/SKILL.md` را به فایل قوانین پروژه‌تان (`.cursor/rules` یا `.windsurfrules`) اضافه نمایید.
 
 ---
 
@@ -73,7 +73,7 @@ install\install.bat
 ├── package.py                                  # اسکریپت ساخت پکیج‌های زیپ اسکیل‌ها
 ├── install/                                    # اسکریپت‌های نصب خودکار
 ├── skills/
-│   ├── telegram-rich-messages/                 # طراحی، اعتبارسنجی و ارسال پیام‌های غنی
+│   ├── telegram-skills-bot/                      # اسکیل‌های بات تلگرام: طراحی، اعتبارسنجی و ارسال پیام‌های غنی
 │   │   ├── SKILL.md                            # راهنمای ایجنت و مشخصات فنی تگ‌ها
 │   │   ├── references/                         # راهنماهای جامع، ماتریس تصمیم و خطایابی
 │   │   └── scripts/
@@ -91,7 +91,7 @@ install\install.bat
 
 ### قالب‌های موجود در `templates/`
 
-در مسیر `skills/telegram-rich-messages/scripts/templates/` چند نمونه قالب آماده قرار دارد که می‌توانید برای کاربردهای مختلف از آن‌ها استفاده کنید:
+در مسیر `skills/telegram-skills-bot/scripts/templates/` چند نمونه قالب آماده قرار دارد که می‌توانید برای کاربردهای مختلف از آن‌ها استفاده کنید:
 
 | فایل قالب | کاربرد | اجزای شاخص استفاده‌شده |
 | :--- | :--- | :--- |
@@ -108,7 +108,7 @@ install\install.bat
 
 ## استفاده از اسکریپت‌های پایتون
 
-اسکریپت‌های داخل `skills/telegram-rich-messages/scripts/` وابستگی خارجی ندارند و با کتابخانه استاندارد پایتون ۳ کار می‌کنند.
+اسکریپت‌های داخل `skills/telegram-skills-bot/scripts/` وابستگی خارجی ندارند و با کتابخانه استاندارد پایتون ۳ کار می‌کنند.
 
 ### ۱. اعتبارسنجی پیش از ارسال (`converter.py`)
 
@@ -116,10 +116,10 @@ install\install.bat
 
 ```bash
 # اعتبارسنجی قالب یک پیام معمولی
-python skills/telegram-rich-messages/scripts/converter.py skills/telegram-rich-messages/scripts/templates/invoice_receipt.html
+python skills/telegram-skills-bot/scripts/converter.py skills/telegram-skills-bot/scripts/templates/invoice_receipt.html
 
 # اعتبارسنجی پیش‌نویس استریم (مجاز دانستن تگ tg-thinking)
-python skills/telegram-rich-messages/scripts/converter.py skills/telegram-rich-messages/scripts/templates/ai_streaming_draft.html --draft
+python skills/telegram-skills-bot/scripts/converter.py skills/telegram-skills-bot/scripts/templates/ai_streaming_draft.html --draft
 ```
 
 ### ۲. ارسال و مدیریت پیام از خط فرمان (`publish.py`)
@@ -128,16 +128,16 @@ python skills/telegram-rich-messages/scripts/converter.py skills/telegram-rich-m
 
 ```bash
 # ارسال پیام کامل و دائمی به چت یا کانال
-python skills/telegram-rich-messages/scripts/publish.py -t "BOT_TOKEN" -c "@channel_id" -f skills/telegram-rich-messages/scripts/templates/invoice_receipt.html
+python skills/telegram-skills-bot/scripts/publish.py -t "BOT_TOKEN" -c "@channel_id" -f skills/telegram-skills-bot/scripts/templates/invoice_receipt.html
 
 # ارسال پیش‌نویس استریم زنده (با شناسه درفت و طول عمر ۳۰ ثانیه)
-python skills/telegram-rich-messages/scripts/publish.py -t "BOT_TOKEN" -c "123456789" -f skills/telegram-rich-messages/scripts/templates/ai_streaming_draft.html --draft --draft-id 101
+python skills/telegram-skills-bot/scripts/publish.py -t "BOT_TOKEN" -c "123456789" -f skills/telegram-skills-bot/scripts/templates/ai_streaming_draft.html --draft --draft-id 101
 
 # ویرایش یک پیام فرستاده‌شده قبلی
-python skills/telegram-rich-messages/scripts/publish.py -t "BOT_TOKEN" -c "123456789" -f skills/telegram-rich-messages/scripts/templates/rates_dashboard.html --edit 98765
+python skills/telegram-skills-bot/scripts/publish.py -t "BOT_TOKEN" -c "123456789" -f skills/telegram-skills-bot/scripts/templates/rates_dashboard.html --edit 98765
 
 # ثبت واکنش (ایموجی ری‌اکشن) روی پیام
-python skills/telegram-rich-messages/scripts/publish.py -t "BOT_TOKEN" -c "123456789" -m 98765 --react "👍"
+python skills/telegram-skills-bot/scripts/publish.py -t "BOT_TOKEN" -c "123456789" -m 98765 --react "👍"
 ```
 
 ### ۳. فراخوانی از داخل کدهای پایتون
@@ -146,7 +146,7 @@ python skills/telegram-rich-messages/scripts/publish.py -t "BOT_TOKEN" -c "12345
 
 ```python
 import sys
-sys.path.append("skills/telegram-rich-messages/scripts")
+sys.path.append("skills/telegram-skills-bot/scripts")
 from publish import send_telegram_rich_message
 
 response = send_telegram_rich_message(

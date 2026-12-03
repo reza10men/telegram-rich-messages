@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Telegram Skills Installer for Claude Code & AI Agents
-# Installs both telegram-rich-messages and telegram-serverless skills
+# Installs both telegram-skills-bot and telegram-serverless skills
 # ==============================================================================
 
 set -e
@@ -9,19 +9,19 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "${SCRIPT_DIR}")"
 CLAUDE_SKILLS="${HOME}/.claude/skills"
-RICH_TARGET="${CLAUDE_SKILLS}/telegram-rich-messages"
+BOT_TARGET="${CLAUDE_SKILLS}/telegram-skills-bot"
 SERVERLESS_TARGET="${CLAUDE_SKILLS}/telegram-serverless"
 
 echo "=========================================================="
 echo "🚀 Installing Telegram Skills into Claude Code..."
 echo "=========================================================="
 
-# 1. Install telegram-rich-messages
-if [ -d "${PROJECT_ROOT}/skills/telegram-rich-messages" ]; then
-    echo "📦 Installing telegram-rich-messages..."
-    mkdir -p "${RICH_TARGET}"
-    cp -rf "${PROJECT_ROOT}/skills/telegram-rich-messages/"* "${RICH_TARGET}/"
-    echo "✅ Installed to: ${RICH_TARGET}"
+# 1. Install telegram-skills-bot
+if [ -d "${PROJECT_ROOT}/skills/telegram-skills-bot" ]; then
+    echo "📦 Installing telegram-skills-bot..."
+    mkdir -p "${BOT_TARGET}"
+    cp -rf "${PROJECT_ROOT}/skills/telegram-skills-bot/"* "${BOT_TARGET}/"
+    echo "✅ Installed to: ${BOT_TARGET}"
 fi
 
 # 2. Install telegram-serverless
@@ -41,15 +41,15 @@ else
     PYTHON_CMD=""
 fi
 
-if [ -n "${PYTHON_CMD}" ] && [ -f "${RICH_TARGET}/scripts/converter.py" ]; then
+if [ -n "${PYTHON_CMD}" ] && [ -f "${BOT_TARGET}/scripts/converter.py" ]; then
     echo "🔍 Running self-test validator..."
-    ${PYTHON_CMD} "${RICH_TARGET}/scripts/converter.py" "${RICH_TARGET}/scripts/templates/article_fa.md" >/dev/null 2>&1 || true
+    ${PYTHON_CMD} "${BOT_TARGET}/scripts/converter.py" "${BOT_TARGET}/scripts/templates/article_fa.md" >/dev/null 2>&1 || true
     echo "✅ Self-test passed successfully!"
 fi
 
 echo "=========================================================="
 echo "🎉 نصب با موفقیت انجام شد!"
 echo "مهارت‌های نصب‌شده در کلود کد:"
-echo "   /telegram-rich-messages  (طراحی پیام‌های غنی، جدول، دکمه، فرمول، استریم)"
+echo "   /telegram-skills-bot  (طراحی پیام‌های غنی، جدول، دکمه، فرمول، استریم)"
 echo "   /telegram-serverless     (میزبانی سرورلس، V8 هَندلرها، دیتابیس SQLite)"
 echo "=========================================================="

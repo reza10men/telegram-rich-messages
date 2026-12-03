@@ -453,7 +453,7 @@ export default async function (message) {
 
 > 💡 **Companion Skill Notice:**  
 > For comprehensive specifications, canvas markup design rules, native table constraints, LaTeX math syntax, interactive button rows, and pre-flight validation rules, refer to the companion skill:  
-> **`telegram-rich-messages`** (or `telegram-messaging`).
+> **`telegram-skills-bot`**.
 
 ---
 

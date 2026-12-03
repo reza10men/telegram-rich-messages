@@ -22,10 +22,10 @@ def package_all():
     dist_dir = 'dist'
     os.makedirs(dist_dir, exist_ok=True)
 
-    # 1. Package telegram-rich-messages
-    rich_dir = os.path.join('skills', 'telegram-rich-messages')
-    if os.path.exists(rich_dir):
-        zip_folder(rich_dir, os.path.join(dist_dir, 'telegram-rich-messages-skill.zip'), 'telegram-rich-messages')
+    # 1. Package telegram-skills-bot
+    bot_dir = os.path.join('skills', 'telegram-skills-bot')
+    if os.path.exists(bot_dir):
+        zip_folder(bot_dir, os.path.join(dist_dir, 'telegram-skills-bot-skill.zip'), 'telegram-skills-bot')
 
     # 2. Package telegram-serverless
     serverless_dir = os.path.join('skills', 'telegram-serverless')
