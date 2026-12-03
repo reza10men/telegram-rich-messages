@@ -32,7 +32,7 @@ if [ -d "${PROJECT_ROOT}/skills/telegram-serverless" ]; then
     echo "✅ Installed to: ${SERVERLESS_TARGET}"
 fi
 
-# 4. Self-test
+# 3. Self-test
 if command -v python3 >/dev/null 2>&1; then
     PYTHON_CMD="python3"
 elif command -v python >/dev/null 2>&1; then

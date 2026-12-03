@@ -36,7 +36,7 @@ if (Test-Path $serverlessSource) {
     Write-Host "[OK] Installed to: $serverlessTarget" -ForegroundColor Green
 }
 
-# 4. Run self-test on rich-messages validator
+# 3. Run self-test on rich-messages validator
 try {
     $pythonCmd = (Get-Command python -ErrorAction SilentlyContinue).Source
     if ($pythonCmd -and (Test-Path $botTarget)) {

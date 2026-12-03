@@ -19,6 +19,13 @@ echo [*] Installing telegram-serverless...
 if not exist "%SERVERLESS_TARGET%" mkdir "%SERVERLESS_TARGET%"
 xcopy /E /I /Y "%PROJECT_ROOT%\skills\telegram-serverless" "%SERVERLESS_TARGET%" >nul
 
+echo [*] Running self-test validator...
+where python >nul 2>&1
+if %ERRORLEVEL% EQU 0 (
+    python "%BOT_TARGET%\scripts\converter.py" "%BOT_TARGET%\scripts\templates\article_fa.md" >nul 2>&1
+    if %ERRORLEVEL% EQU 0 echo [OK] Self-test passed successfully!
+)
+
 echo.
 echo ==========================================================
 echo   [SUCCESS] Skills installed successfully!

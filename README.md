@@ -109,7 +109,11 @@ If you use Cursor or Windsurf rules, point `.cursor/rules` or `.windsurfrules` t
 │   │           ├── ecommerce_product.html      # Product card with slideshow
 │   │           ├── article_fa.md               # Persian RTL article template
 │   │           ├── scientific_paper.md         # Academic paper with LaTeX
-│   │           └── serverless_rich_lib.js      # Helper library for tgcloud handlers
+│   │           ├── blocks_example.json         # Example blocks-mode payload
+│   │           ├── ephemeral_callback_reply.html # Ephemeral callback-only reply template
+│   │           ├── quote_rich_message.md       # Quote rich message template
+│   │           ├── ton_bank_card.html          # TON address and bank card template
+│   │           └── widget.html                 # HTML widget template
 │   │
 │   └── telegram-serverless/                    # Telegram edge hosting and SQLite backend
 │       ├── SKILL.md                            # Serverless architecture and CLI guide
@@ -229,7 +233,7 @@ For stateful bots, Mini App backends, or token-by-token AI streaming without man
 Telegram rejects payloads with HTTP 400 if any of these formatting rules are violated:
 
 - Supply exactly one payload field in `InputRichMessage`: either `html`, `markdown`, or `blocks`. Combining multiple formats causes an immediate error.
-- Use `<tg-button>` nested within `<tg-button-row>`. The generic HTML `<button>` tag is not recognized. Limit rows to at most 8 buttons, and messages to at most 10 button rows.
+- Use `<tg-button>` nested within `<tg-button-row>`. The generic HTML `<button>` tag is not recognized. Limit rows to at most 8 buttons. Keeping messages to at most 10 button rows is recommended for readability — there is no official row limit.
 - Restrict `<tg-thinking>` to ephemeral drafts sent via `sendRichMessageDraft`. Permanent messages through `sendRichMessage` reject this tag.
 - Apply `style="link"` only to `type="callback_data"` buttons. It is not supported on `url` or `web_app` buttons.
 - Use standard boolean attributes for tables (`<table bordered striped compact>`). Tables allow up to 20 columns.
