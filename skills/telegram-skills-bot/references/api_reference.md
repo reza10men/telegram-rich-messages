@@ -319,6 +319,27 @@ See SKILL.md §5.3 for the full table: `**`/`__` bold, `*`/`_` italic, `~~` stri
   - `danger`: Alert/destructive red.
   - `link`: Borderless text hyperlink (**ONLY with `type="callback_data"`**).
 - **Nested Entities in Buttons:** Buttons can contain `<tg-emoji>` and `<tg-time>` — and **only** those: `RichMessageButton.text` may contain only plain text, `RichTextCustomEmoji`, and `RichTextDateTime` entities.
+
+### Coloured `InlineKeyboardButton` / `KeyboardButton` (Bot API 9.4, Feb 9, 2026)
+
+**Correction, Dec 4, 2026:** `reply_markup` buttons are NOT monochrome. Both `InlineKeyboardButton` and `KeyboardButton` take an optional `style` field (official docs, `core.telegram.org/bots/api#inlinekeyboardbutton`): "`style` | String | *Optional*. Style of the button. Must be one of \"danger\" (red), \"success\" (green) or \"primary\" (blue). If omitted, then an app-specific style is used." Exactly one field other than `text`, `icon_custom_emoji_id`, and `style` must specify the button type, so `style` works with `callback_data` and with `url`.
+
+```json
+{
+  "inline_keyboard": [
+    [
+      {"text": "📝 خلاصه tg_ir", "callback_data": "summary:tg_ir", "style": "primary"},
+      {"text": "🔗 باز کردن کانال", "url": "https://t.me/tg_ir", "style": "success"}
+    ],
+    [{"text": "🗑️ حذف کانال", "callback_data": "removechannel:tg_ir", "style": "danger"}]
+  ]
+}
+```
+
+- `primary` = blue (main action), `success` = green (positive/confirm), `danger` = red (destructive). No HEX/RGB/CSS colour exists in the Bot API.
+- Renders only on clients released after Feb 9, 2026; older clients show the button unstyled. Never rely on colour alone.
+- `icon_custom_emoji_id` is independent of `style` and needs Fragment-purchased usernames or a Premium bot owner.
+- Use styled `reply_markup` when coloured buttons must sit below a *plain* message; use the Rich Action Bar when the message itself needs Rich canvas. Verified live Dec 4, 2026 with KlaussX_bot.
 - **`switch_inline_query_chosen_chat` attributes:** `allow-user-chats`, `allow-bot-chats`, `allow-group-chats`, `allow-channel-chats`.
 - **`login_url`:** attributes `forward-text` and `request-write-access`; **not supported for ephemeral messages**; requires a domain set up via @BotFather.
 

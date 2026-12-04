@@ -24,7 +24,7 @@ This repository packages specifications, validation scripts, and templates into 
 - Messages accept up to 32,768 UTF-8 characters. Wrapping large tables or secondary sections inside `<details>` prevents silent truncation on desktop clients.
 - Native data tables accept boolean attributes (`bordered`, `striped`, `compact`), cell alignment, and `colspan`/`rowspan` across up to 20 columns.
 - Mathematical equations render inline using `<tg-math>` or `$...$` and as multi-line blocks using `$$...$$`.
-- Interactive buttons sit directly inside message text through `<tg-button-row>` (1 to 8 buttons per row) with `primary`, `success`, `danger`, and `link` styles.
+- Interactive buttons sit directly inside message text through `<tg-button-row>` (1 to 8 buttons per row) with `primary`, `success`, `danger`, and `link` styles. Inline and reply keyboards support the same three colours (`primary` / `success` / `danger`) via `InlineKeyboardButton.style` / `KeyboardButton.style` since Bot API 9.4 (Feb 9, 2026) — `reply_markup` is not monochrome.
 - Media galleries support swipeable carousels (`<tg-slideshow>`) and mosaic grids (`<tg-collage>`).
 - Collapsible accordions (`<details>` and `<summary>`), expandable quotes (`<blockquote expandable>`), and magazine pull quotes (`<aside>`).
 - Ephemeral live drafts stream via `sendRichMessageDraft` with animated `<tg-thinking>` blocks and finalize using `sendRichMessage`.
@@ -33,6 +33,8 @@ This repository packages specifications, validation scripts, and templates into 
 - Serverless hosting runs bot handlers, Mini App endpoints, and managed SQLite directly on Telegram infrastructure without external servers.
 
 ### What's new in Bot API 10.4 and 10.5
+
+- **Coloured inline/reply buttons (Bot API 9.4, corrected Dec 4, 2026):** `InlineKeyboardButton` and `KeyboardButton` take `style="primary" | "success" | "danger"`. Earlier versions of this skill wrongly called `reply_markup` monochrome and claimed colour required a Rich Message — that is fixed in `SKILL.md` §6.1, `references/decision_matrix.md` §4.2, `references/troubleshooting.md` §10–11 and `references/api_reference.md`. Style renders only on clients released after Feb 9, 2026.
 
 - **HTML widgets (10.4, Nov 9, 2026):** `sendWidget`, `sendSharedWidget`, `answerWidgetQuery`, `editMessageWidgetData`, `editSharedWidgetData` — a sandboxed HTML document (32,768 bytes raw / 4,096 bytes compressed) inside a message. **Blocked for general bots in production since Nov 13, 2026** (`400 INPUT_MEDIA_WIDGET_NOT_ALLOWED`); 10.5 did not restore them.
 - **Ephemeral callback-only replies (10.4):** `sendRichMessage` can reply ephemerally with only `callback_query_id`, without `receiver_user_id` or `chat_id`.

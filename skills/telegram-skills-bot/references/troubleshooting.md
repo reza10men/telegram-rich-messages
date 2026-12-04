@@ -66,10 +66,15 @@
 - **Fix:** Type the `getMe` result as `BotFullInfo`; never read those fields from other `User` objects.
 
 ### 10. AI Hallucination: Conflating "In-Text" Docs Nomenclature with Mid-Document Placement
-- **Cause:** Official Telegram documentation names all `<tg-button>` tags "In-text buttons", leading models to either (a) inject Action Bars in the middle of sentences with trailing footers below them, or (b) downgrade to monochromatic `reply_markup` when the user asks for colored bottom buttons.
+- **Cause:** Official Telegram documentation names all `<tg-button>` tags "In-text buttons", leading models to either (a) inject Action Bars in the middle of sentences with trailing footers below them, or (b) claim `reply_markup` is monochrome when the user asks for colored bottom buttons. It is not — since Bot API 9.4 `InlineKeyboardButton`/`KeyboardButton` take `style="primary" | "success" | "danger"`.
 - **Fix:** 
   - For Action Bars ("دکمه شیشه‌ای انتهای پیام"): place `<tg-button-row>` strictly at the bottom with NO trailing text or `<footer>`.
-  - For True Inline buttons ("دکمه درون‌متنی"): place `<tg-button>` directly inside `<p>` paragraphs. Never use legacy `reply_markup` unless explicitly required.
+  - For True Inline buttons ("دکمه درون‌متنی"): place `<tg-button>` directly inside `<p>` paragraphs.
+  - For colored bottom buttons: EITHER a Rich Action Bar (no trailing text below it) OR a styled `inline_keyboard` (`style="primary" | "success" | "danger"`, Bot API 9.4) below a plain message — choose the latter when the user wants plain buttons below a plain message. Never claim `reply_markup` cannot be coloured.
+
+### 11. Styled inline buttons render unstyled on old clients (Bot API 9.4)
+- **Cause:** `InlineKeyboardButton.style` / `KeyboardButton.style` render only on Telegram clients released after Feb 9, 2026. Older clients ignore the field and show the default button.
+- **Fix:** Never rely on colour alone — the label must make the action clear without it. Test on a current client. This is a client-version fallback, not a payload error: Telegram accepts the message with HTTP 200.
 
 ## 2A. Error Catalogue — Envelope and Common Errors
 

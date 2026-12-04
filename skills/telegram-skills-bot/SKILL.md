@@ -13,6 +13,7 @@ metadata:
 # Telegram Skills Bot — Telegram Bot Skills & Rich Messages Engine (Bot API 10.1–10.5)
 
 > **Official Telegram Bot API:** 10.1+ (with incremental enhancements in 10.2, 10.3, 10.4 — Nov 9, 2026 — and 10.5 — Nov 22, 2026, current as of Dec 1, 2026)
+> **Button colours on `reply_markup` are Bot API 9.4 (Feb 9, 2026), not 10.x — corrected Dec 4, 2026, see §6.1.** `InlineKeyboardButton` and `KeyboardButton` take `style="primary" | "success" | "danger"`. Do NOT claim inline/reply keyboards are monochrome.
 > **Skill Purpose:** General Telegram bot skills — authoritative engineering specification, validation rules, formatting patterns, API method signatures, and production toolkits for Telegram bots. Rich Messages is one capability of this skill: rendering native canvas mini-documents, articles, data tables, LaTeX formulas, interactive button rows, collapsible drawers, swipeable carousels, and live AI streaming within Telegram chats.
 > **Compatibility:** Claude Code, OpenClaw (`openclaw skill install telegram-skills-bot`), Hermes Agent, and Cursor.
 > **Companion Skill:** For deploying bot backends and webhook handlers directly onto Telegram infrastructure without a VPS, see the companion skill `telegram-serverless`.
@@ -102,7 +103,7 @@ Publishes a permanent Rich Message to a chat, group, or channel. On success the 
 - `direct_messages_topic_id` (Integer, Optional): DM topic identifier. **Required if the message is sent to a direct messages chat.**
 - `ephemeral_message_parameters` (`EphemeralMessageParameters`, Optional): Private ephemeral view. Must contain `receiver_user_id` **or** `callback_query_id` (see §3.7). `replace_callback_query_message: true` shows the ephemeral message in place of the original message — but it must be `false` for callback queries from ephemeral messages.
 - `reply_parameters` (`ReplyParameters`, Optional): Description of the message to reply to — see §3.8 for `quote_rich_texts` semantics (max 32 quoted texts, total ≤1,024 chars).
-- `reply_markup` (`InlineKeyboardMarkup` | `ReplyKeyboardMarkup` | `ReplyKeyboardRemove` | `ForceReply`, Optional): Additional interface options. This is a legal `sendRichMessage` parameter — the guidance in §6 never to fall back to legacy `reply_markup` is a *design* preference for styled `<tg-button>`s, not a claim that `reply_markup` is unavailable.
+- `reply_markup` (`InlineKeyboardMarkup` | `ReplyKeyboardMarkup` | `ReplyKeyboardRemove` | `ForceReply`, Optional): Additional interface options. This is a legal `sendRichMessage` parameter. `InlineKeyboardButton` and `KeyboardButton` also support `style` since Bot API 9.4 — see §6.1. `reply_markup` is NOT monochrome; use it when buttons must sit below a plain message.
 - `message_effect_id` (String, Optional): Visual animated message effect ID (private chats only).
 - `suggested_post_parameters` (`SuggestedPostParameters`, Optional): Parameters of a suggested post; direct-messages chats only. **If the message is sent as a reply to another suggested post, that suggested post is automatically declined.**
 - `disable_notification` (Boolean, Optional): Sends silently without alert sound.
@@ -551,7 +552,7 @@ interface InputRichBlockThinking { text: RichText; }  // drafts only
 ## 6. Button Types & Styling Matrix
 
 > ⚠️ **Disambiguation Notice (Bot API 10.1+):** Official Telegram docs use the umbrella phrase *"In-text buttons"* for all `<tg-button>` tags. Do not confuse this title with layout positioning! Rich Messages support two distinct structural button behaviors:
-> 1. **Behavior A: Bottom Action Bar (`<tg-button-row align="center">`)** — Placed at the very bottom of the message as a dedicated action grid (payments, confirmations, status changes). **Rule:** Never append trailing paragraphs, footers, or text below the bottom Action Bar. Never fall back to monochromatic legacy `reply_markup` when styled buttons are requested.
+> 1. **Behavior A: Bottom Action Bar (`<tg-button-row align="center">`)** — Placed at the very bottom of the message as a dedicated action grid (payments, confirmations, status changes). **Rule:** Never append trailing paragraphs, footers, or text below the bottom Action Bar. Do NOT claim `reply_markup` is monochrome: since Bot API 9.4 `InlineKeyboardButton`/`KeyboardButton` take `style="primary" | "success" | "danger"` — see §6.1. Choose the Rich Action Bar when the message itself needs Rich canvas (tables, drawers, etc.); choose styled `reply_markup` when the user wants coloured buttons below a plain message.
 > 2. **Behavior B: True Inline Buttons (`<p>...<tg-button>...</tg-button>...</p>`)** — Embedded directly inside running body text as action chips (e.g. tap-to-copy promo codes, contextual callbacks).
 
 Buttons support 4 distinct visual styles and 9 action types. **Button text restriction:** `RichMessageButton.text` may contain only plain text, `RichTextCustomEmoji`, and `RichTextDateTime` entities — no bold, links, or other formatting inside a button.
@@ -572,6 +573,36 @@ Buttons support 4 distinct visual styles and 9 action types. **Button text restr
 - `switch_inline_query_current_chat`: Inserts query into the current chat input field.
 - `switch_inline_query_chosen_chat`: Prompts chat selection filtered by criteria — attributes: `allow-user-chats`, `allow-bot-chats`, `allow-group-chats`, `allow-channel-chats`.
 - `disabled`: Renders a non-interactive, disabled button state (supports `style="primary|danger|..."`).
+
+### 6.1 Coloured buttons WITHOUT Rich Messages — Bot API 9.4 (Feb 9, 2026)
+
+**Correction, Dec 4, 2026:** earlier versions of this skill claimed inline/reply keyboards are monochrome and that colour requires a Rich Message Action Bar. That was wrong. Bot API 9.4 added `style` and `icon_custom_emoji_id` to **both** `InlineKeyboardButton` and `KeyboardButton` (official docs: `core.telegram.org/bots/api#inlinekeyboardbutton` — "`style` | String | *Optional*. Style of the button. Must be one of \"danger\" (red), \"success\" (green) or \"primary\" (blue). If omitted, then an app-specific style is used."). Exactly one field other than `text`, `icon_custom_emoji_id`, and `style` must specify the button type, so `style` works with `callback_data` **and** with `url`.
+
+```json
+{
+  "text": "کانال‌ها 📺",
+  "reply_markup": {
+    "inline_keyboard": [
+      [
+        {"text": "📝 خلاصه tg_ir", "callback_data": "summary:tg_ir", "style": "primary"},
+        {"text": "🔗 باز کردن کانال", "url": "https://t.me/tg_ir", "style": "success"}
+      ],
+      [{"text": "🗑️ حذف کانال", "callback_data": "removechannel:tg_ir", "style": "danger"}],
+      [{"text": "➕ اضافه کردن کانال", "callback_data": "addchannel_help", "style": "primary"}]
+    ]
+  }
+}
+```
+
+| `style` | Colour | Use for |
+| :--- | :--- | :--- |
+| `primary` | blue | main / default action |
+| `success` | green | positive / confirm action |
+| `danger` | red | destructive action |
+
+**Caveats:** `style` renders only on Telegram clients released after Feb 9, 2026; older clients show the button unstyled, so never rely on colour alone — the label must make sense without it. There is no HEX/RGB/CSS colour in the Bot API. `icon_custom_emoji_id` is a separate, independent field; it requires a bot that purchased additional usernames on Fragment, or a Premium bot owner (private/group/supergroup chats only). **Verified live Dec 4, 2026:** KlaussX_bot's `/channels` hub sent a plain `sendMessage` with a styled `inline_keyboard` (`summary` primary, open `success`, remove `danger`) and Telegram accepted it with no 400 — the `style` fields reached the client.
+
+**When to use which:** coloured buttons below a *plain* message → styled `reply_markup` (this section). Coloured buttons at the bottom of a *Rich* message (tables, drawers, LaTeX, carousels) → Rich Action Bar, Behavior A above. Colour alone never forces a Rich Message.
 
 ---
 
